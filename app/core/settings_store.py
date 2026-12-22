@@ -21,7 +21,7 @@ Two tiers, deliberately kept separate:
 import os
 import sys
 
-from core import atomic_io, tool_dirs
+from core import atomic_io, secrets_store, tool_dirs
 
 BUDDY_DIR = tool_dirs.buddy_dir()      # ~/.buddy, or under BUDDY_HOME
 SHARED_SETTINGS_PATH = os.path.join(BUDDY_DIR, "settings.json")
@@ -159,6 +159,7 @@ class ToolSettings:
     """
 
     def __init__(self, bucket, defaults=None):
+        self._protect_keys = bucket == "manual_chat" and secrets_store.available
         tool_dirs.migrate(bucket)
         self._dir = tool_dirs.path(bucket)
         self._path = os.path.join(self._dir, "settings.json")
@@ -195,4 +196,11 @@ class ToolSettings:
         self.values.update(saved)
 
     def save(self):
-        atomic_io.write_json(self._path, self.values, indent=2)
+        if self._protect_keys:
+            # Even an unrelated edit after a failed migration must never
+            # write plaintext or copy an old unprotected file to .bak.
+            protected = secrets_store.locked_settings(self.values)
+            atomic_io.write_json(self._path, protected, backup_if=secrets_store.protected_settings)
+            self.values.update(protected)
+        else:
+            atomic_io.write_json(self._path, self.values, indent=2)

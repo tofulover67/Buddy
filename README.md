@@ -15,6 +15,7 @@ Buddy's integrated tools include the following:
 
 - Animation (formerly Text Animator; Previews puts motion presets on the clips selected in Resolve - stills, video, Text+ - with the In on each clip's first frame and the Out on its last, and an Editor for presets of your own. 112 presets in packs - Essentials, Text, Loops (repeating to each clip's end), Camera (moves over the whole clip), Classic and Magic - with a Direction to turn the ones that travel, and channels beyond position, scale and rotation: blur, squash and stretch, reveal masks (wipes, iris, split, blinds), letter spacing, trails, a light sweep, colour split and 3D flips. Animate by plays a preset line by line, word by word or letter by letter on a Text+, a stagger apart in the order chosen, through Fusion's text Follower (`pages/text_animator/units.py`). Titles puts a word highlight - a box, a colour change or a pop - on Text+ captions, timed from Transcribe's word timings, with a strip to retime words. Zoom plays the selected clip (or an adjustment clip and everything under it) in Buddy with a track of zooms to edit - 13 kinds, from punch-ins to crash, impact and follow-pan zooms - copied between clips, previewed with the clip's grade, and put on as a Fusion Transform (`pages/text_animator/zoom.py`). Transitions puts Buddy's own Fusion transitions on the cuts between selected clips - motion, light and blur, wipes, glitch, paper and grunge, distortions, split screen and 3D - with a feel, length, amount, blur and colour (`pages/text_animator/transition.py`). Font styling and the older Text+ tools are on Subtitles)
 - Ask Buddy (chat agent: questions about Resolve answered from the Reference Manual, with citations. Can read your project; can change it only with your consent. See Ask Buddy below)
+- Buddy Edit (Windows preview). Describe a Fusion edit or a Color page grade, match a reference still locally or build a look with individual controls. See the [Buddy Edit guide](docs/buddy_edit.md).
 - Audio Assistant (new; an easier alternative to the Fairlight page for a clip's audio. Its Timeline tab mirrors the audio tracks with each clip's waveform, and sets clip volume, pan, fades, loudness to a target, Voice Isolation and the Dialogue Leveler, and a volume curve drawn on the clip that becomes Resolve keyframes. Buddy's own effects - rumble, hum, noise, de-esser, clarity, gate - heard before and after, then baked into a WAV beside the media; ducking under speech and riding a voice as editable curves; beat markers; the whole mix to a loudness target under a true-peak ceiling; an automixer for podcasts and interviews (each mic up only while its person talks, opening just before they start); and Fit to length, which ends a song on its own ending at the length wanted by cutting or repeating whole bars where the edit can't be heard. Its Sound Design tab listens to the music for its key, tempo and moments - drops, new sections, breaks, its last hit - and makes risers, impacts and whooshes in that key and tempo, synthesized by Buddy itself, placed so they land on those moments. Its Keys tab grew into DAW, below)
 - Audit (new; checks the open timeline before delivery - missing media and fonts, black gaps, flash frames, things turned off, unfinished titles, to-do markers, hard-to-read subtitles, frame rates, enlarged pictures - with one-click fixes, and Check sound: the mix's clipping, true peaks and loudness against a delivery target, and each clip's recording for clipping, dropouts, one-sided stereo, phase and pops)
 - Automation (new; named lists of steps from Buddy's tools that run one after another while you do something else - Create bins, Import a folder, Make proxies, Put the bin on a timeline, Sync, Sync external audio, Collapse and Shift from Project Setup, Transcribe the timeline from Subtitles, Check the timeline from Audit, and Save a version / Remove gaps from Command Center. Each step keeps its options; some - the folder to import, say - can be asked when it runs instead. A failed step stops the run and says why, with Resume from that step, and a notification says when it's finished. See `pages/automation/` and each tool's `automation.py`)
@@ -39,7 +40,7 @@ Buddy's integrated tools include the following:
 - SVG Importer (SVG artwork and Lottie animations as Fusion nodes, copied for pasting into the Fusion page)
 - Time Tracker (tracks time against whichever project is open, with idle detection)
 - Subtitles (formerly Transcribe; subtitles from the timeline's dialogue, and translations, run locally - Transcribe, Translate, Subtitle Conversion and the Text+ styling, layout, word-by-word and animation tabs included)
-- Web (new; a light browser - tabs (drag to reorder), private tabs (Ctrl+Shift+N), YouTube quality, search, new-tab shortcuts, a pause button on a tab that plays sound, Google sign-in, sign-ins saved encrypted with the Windows account (`pages/web/cookie_vault.py`), a Downloads window (searchable, filter by kind, size and date) whose files drag into Resolve and land in a Downloads bin of the Media Pool, ad and tracker blocking with EasyList, EasyPrivacy and uBlock Origin's filter lists (`pages/web/filters.py`). Background tabs sleep after a while, except ones playing sound, kept awake or on a never-sleep site. Its sound ducks while Resolve plays (Windows; `core/audio_sessions.py`), and a speaker beside "Web" in the sidebar shows when it plays. Built on the Chromium Buddy already ships, which has no H.264/AAC decoder, so a video that fails there is offered to Buddy's own player (`pages/web/video_window.py`, Qt Multimedia's FFmpeg); DRM video still can't play. Windows only for now - on a Mac it's a placeholder until it's been run there; see `pages/web/`)
+- Web (new; a light browser - tabs (drag to reorder), private tabs (Ctrl+Shift+N), search, new-tab shortcuts, a pause button on a tab that plays sound, Google sign-in, sign-ins saved encrypted with the Windows account (`pages/web/cookie_vault.py`), a Downloads window (searchable, filter by kind, size and date) whose files drag into Resolve and land in a Downloads bin of the Media Pool, ad and tracker blocking with EasyList, EasyPrivacy and uBlock Origin's filter lists (`pages/web/filters.py`). Background tabs sleep after a while, except ones playing sound, kept awake or on a never-sleep site. Its sound ducks while Resolve plays (Windows; `core/audio_sessions.py`), and a speaker beside "Web" in the sidebar shows when it plays. Built on the Chromium Buddy already ships, which has no H.264/AAC decoder, so a video that fails there is offered to Buddy's own player (`pages/web/video_window.py`, Qt Multimedia's FFmpeg); DRM video still can't play. Windows only for now - on a Mac it's a placeholder until it's been run there; see `pages/web/`)
 
 The sidebar can be reordered and tools hidden from Settings.
 
@@ -107,9 +108,8 @@ differs on a Mac:
   on a Mac and
   `%APPDATA%\Blackmagic Design\DaVinci Resolve\Support\Fusion\Scripts\Utility`
   on Windows.
-- **Smaller things.** An update quits Buddy instead of restarting it, a backup
-  holds your AI providers' API keys as typed, and a manual citation opens in a
-  browser where it can - each is covered in its section below.
+- **Smaller things.** An update quits Buddy. A manual citation opens in a
+  browser where it can. See the corresponding sections below.
 
 ## Background behavior (Time Tracker)
 
@@ -213,9 +213,9 @@ transcripts and subtitles, palettes, time entries, Web's bookmarks and history.
 Models and AI engines (downloaded again), search by description's index (made
 again from the files), web sign-ins and browsing data, and the Buddy Network
 account (Account > Move to another PC moves it) are left out.
-AI providers' API keys go in as Buddy keeps them: on Windows locked to the
-Windows account, so on another PC they're typed in again; on a Mac as typed,
-so keep the file private.
+Restoring protected API keys requires the original Windows account or Mac
+login Keychain. On a different account, enter the keys again. Older backups
+may contain plain API keys. Keep those files private.
 Restore puts a backup back the next time Buddy starts (on a Mac, quit and
 reopen it from Workspace > Scripts), keeping what was there as
 `before-restore.zip`. Automatic backups (off until turned on) go to a folder of
@@ -534,6 +534,22 @@ Manual and cites chapter and page, so you can check it. Type `help` in the
 chat for the current capability list — it is generated from the code, so it
 cannot drift.
 
+Buddy manages the conversation and tool permissions for every provider.
+The model can request tools from the list Buddy supplies for this turn.
+Buddy checks each name and its arguments before dispatch, including streamed
+calls. Cloud project reads require permission for the destination. Buddy
+treats local and local network endpoints as trusted for project reads.
+Project changes remain drafts or proposals until you review and apply them. Chat has no tool
+for running arbitrary scripts or fetching a model-supplied URL.
+
+Each tool call counts towards the budget, including calls grouped in one
+response. **Long tasks** allows more calls with time, repetition and context
+limits. **Stop** cancels the request.
+
+When connecting a custom server, check its own tools and privacy settings.
+Buddy controls what runs through Buddy. It cannot disable tools an independent
+server runs internally.
+
 An answer appears as it is written (`llm.py` streams; a server that can't is
 asked the ordinary way, and Settings > AI has the switch). **Stop**, or Esc,
 ends one part-way and keeps what was written; **Regenerate** asks the last
@@ -569,11 +585,24 @@ recorded). On a Mac, Preview can't be sent to a page, so it opens in Chrome,
 Edge or Brave if one is installed, or in Preview with the page to go to.
 Image questions keep small preview thumbnails in saved chats.
 
-**Model providers** (bring your own key, set in Settings): Google Gemini,
+**ChatGPT subscription.** In Settings → AI → Chat assistant choose
+**Codex (ChatGPT)**. Buddy uses a recent Codex CLI with isolated app-server
+sessions. Use **Sign in with ChatGPT** if the CLI is signed out, then
+**Test connection**. Leave Model blank for the default. Codex manages
+the login. Buddy never saves the credentials or falls back to API billing.
+If Buddy cannot find Codex, put the CLI on PATH and restart Resolve.
+
+Ask Buddy, Buddy Edit and subtitle translation share this cloud provider
+and use your Codex allowance. Only Buddy's own tools are available in the
+temporary session. Project permissions and Apply still control changes.
+If Codex cannot confirm tool isolation, Buddy stops before sending the
+conversation. Update Codex if that happens.
+
+**Other model providers** include Google Gemini,
 Anthropic Claude, OpenAI, OpenRouter, Groq, Azure OpenAI, any
-OpenAI-compatible endpoint (LM Studio…), or Ollama running locally. Keys are
-kept with Buddy's settings in your home folder: on Windows locked to the
-Windows account (`core/secrets_store.py`), on a Mac as typed.
+OpenAI-compatible endpoint (LM Studio…), or Ollama running locally. Buddy protects
+saved API keys with Windows DPAPI or a key held in the Mac login Keychain
+(`core/secrets_store.py`).
 
 **Manual data.** Retrieval reads a bundle in `~/.buddy/manual/bundle/`. Buddy
 runs fine without it and says so in the status line; answers are then

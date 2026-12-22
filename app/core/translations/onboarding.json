@@ -370,6 +370,16 @@
     "العربية": "جولة مدتها دقيقة في نافذة Buddy: الشريط الجانبي، والاتصال بـ Resolve، والعرض المزدوج، والإعدادات.",
     "Tiếng Việt": "Một phút tham quan cửa sổ Buddy: thanh bên, kết nối với Resolve, chế độ xem kép và Cài đặt."
   },
+  "Build Fusion animations, grade a clip or match a reference image with separate Color nodes.": {
+    "日本語": "Fusion でアニメーションを作成したり、カラーの個別ノードでクリップの色を調整したり、参考画像の色に合わせたりできます。",
+    "Español": "Crea animaciones en Fusion, etalona un clip o iguala una imagen de referencia con nodos de Color independientes.",
+    "Deutsch": "Erstellen Sie Fusion-Animationen, graden Sie einen Clip oder gleichen Sie ihn über einzelne Color-Nodes an ein Referenzbild an.",
+    "Français": "Créez des animations Fusion, étalonnez un plan ou reproduisez les couleurs d’une référence avec des nœuds Color distincts.",
+    "한국어": "Fusion 애니메이션을 만들거나 별도의 컬러 노드로 클립을 그레이딩하고 참조 이미지에 맞춰 보세요.",
+    "中文": "制作 Fusion 动画，或使用独立的调色节点为片段调色、匹配参考图像。",
+    "العربية": "أنشئ رسومًا متحركة في Fusion أو اضبط ألوان مقطع أو طابق صورة مرجعية باستخدام عُقد ألوان منفصلة.",
+    "Tiếng Việt": "Tạo hoạt ảnh Fusion, chỉnh màu clip hoặc khớp màu ảnh tham chiếu bằng các nút Color riêng biệt."
+  },
   "Ask anything about DaVinci Resolve. It can read your project to help, and changes it only if you say yes.": {
     "日本語": "DaVinci Resolve について何でも質問できます。手助けのためにプロジェクトを読み取ることがあり、変更はあなたが許可したときだけです。",
     "Español": "Pregunta lo que quieras sobre DaVinci Resolve. Puede leer tu proyecto para ayudarte y solo lo cambia si dices que sí.",

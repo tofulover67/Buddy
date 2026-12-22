@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file: qrc:; style-src file: 'unsafe-inline'; font-src file:; img-src file: data:">
+    <title>Buddy Edit</title>
+    <link rel="stylesheet" href="../../../web/buddy.css">
+    <link rel="stylesheet" href="edit.css">
+    <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+    <script src="../../../web/buddy.js"></script>
+</head>
+<body>
+<main>
+    <header>
+        <nav aria-label="Resolve page">
+            <button id="fusion" aria-pressed="true">
+                <svg class="icon-svg" aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="7" height="5" rx="1"/><rect x="2" y="15" width="7" height="5" rx="1"/><rect x="15" y="10" width="7" height="5" rx="1"/><path d="M9 6.5h3v11H9m3-5h3"/></svg>
+                Fusion
+            </button>
+            <button id="color" aria-pressed="false">
+                <svg class="icon-svg" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5.5"/><circle cx="7.5" cy="15" r="5.5"/><circle cx="16.5" cy="15" r="5.5"/></svg>
+                Color
+            </button>
+        </nav>
+        <div class="spacer"></div>
+        <button class="btn ghost" id="openDrawing" hidden>Open drawing…</button>
+        <button class="btn ghost" id="restore" hidden>Restore drawing</button>
+        <button class="btn ghost" id="recovery" hidden>Backups</button>
+        <button class="btn ghost" id="clear">New edit</button>
+    </header>
+    <div id="fusionTasks" role="group" aria-label="Fusion task">
+        <button id="create" aria-pressed="true">
+            <svg class="icon-svg" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 17C4 9 10 4 18 4M4 6h14"/><rect x="2" y="16" width="5" height="5" rx="1"/><rect x="17" y="2" width="5" height="5" rx="1"/><path d="M16 13v8m-4-4h8"/></svg>
+            <span><strong>Create &amp; edit</strong><small>Build artwork, titles and effects</small></span>
+        </button>
+        <button id="animateExisting" aria-pressed="false">
+            <svg class="icon-svg" aria-hidden="true" viewBox="0 0 24 24"><path d="m2 12 4-5 4 5-4 5zM10 12h4m0 0 4-5 4 5-4 5zM5 3h14m0 18H5"/></svg>
+            <span><strong>Animate existing</strong><small>Add motion to nodes in the open comp</small></span>
+        </button>
+    </div>
+    <aside class="card" id="permission" aria-labelledby="permissionTitle" hidden>
+        <div>
+            <strong id="permissionTitle" title="Project changes are off for Ask Buddy and Buddy Edit.">
+                <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="4" y="10" width="16" height="12" rx="3"/>
+                    <path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/>
+                </svg>
+                <span>Project changes are off</span>
+            </strong>
+            <div id="permissionText"></div>
+        </div>
+        <button class="btn accent" id="enableChanges" aria-describedby="permissionText">Enable project changes…</button>
+    </aside>
+    <section>
+        <div id="grading" hidden>
+            <strong>Grade the current clip</strong>
+            <p class="muted">Describe a look or match a still against the frame at the playhead. Start on the Color page with a clean local grade.</p>
+            <div id="colorTree">
+                <strong id="filename"></strong>
+                <div class="small" id="nodeOrder"></div>
+                <p class="muted small" id="treeNote"></p>
+                <details>
+                    <summary>Change node setup</summary>
+                    <div class="tools">
+                        <button class="btn" id="autoTemplate">Use Buddy template</button>
+                        <button class="btn" id="template">Choose DRX…</button>
+                        <button class="btn" id="unload">Use prepared nodes</button>
+                    </div>
+                    <p class="muted small">For a custom DRX or prepared tree, use empty, unshared serial correctors in one layer. Leave labels blank or match the order above. Buddy can’t verify custom wiring.</p>
+                </details>
+            </div>
+            <div class="tools">
+                <button class="btn" id="capture">Capture frame</button>
+                <button class="btn" id="match">Match reference…</button>
+                <button class="btn ghost" id="remove">Remove reference</button>
+            </div>
+            <p id="frame" class="muted small"></p>
+            <label id="bands" hidden><input type="checkbox" id="tonal"> Match shadow, midtone and highlight colors with a split tone LUT</label>
+            <p class="muted small" id="override" hidden>A manual split tone overrides the reference tones.</p>
+            <div class="previews">
+                <figure><img id="original" alt="Current frame"><figcaption>Current frame</figcaption></figure>
+                <figure><img id="reference" alt="Reference"><figcaption>Reference</figcaption></figure>
+                <figure><img id="result" alt="Approximate grade"><figcaption>Approximation</figcaption></figure>
+            </div>
+            <p class="muted small">Matching compares overall tone and color. The preview assumes SDR and can differ from Resolve’s color management. Images stay on this computer.</p>
+            <div class="tools" id="looks">
+                <button class="btn" data-prompt="Give it a warm, gently lifted, slightly muted look.">Soft warmth</button>
+                <button class="btn" data-prompt="Cool the balance and add a little contrast and saturation.">Cool contrast</button>
+                <button class="btn" data-prompt="Make this black and white with strong contrast.">Monochrome</button>
+            </div>
+            <strong>Creative nodes</strong>
+            <div class="tools" id="effects"></div>
+            <div id="knobs"></div>
+            <div id="luts" hidden>
+                <p class="muted small">Use normalized SDR footage. Each look saves a 33-point .cube file when applied. Keep these files with the grade. Choose a writable folder already listed in Resolve’s LUT locations.</p>
+                <button id="folder" class="btn">Choose LUT folder…</button>
+                <span id="location" class="small muted"></span>
+            </div>
+        </div>
+        <div id="motionPanel" hidden>
+            <div class="tools" id="scanBar">
+                <span class="muted small" id="motionClip"></span>
+                <button class="btn ghost" id="scanMotion" title="Refresh connections and clear the current motion plan">
+                    <svg class="icon-svg" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></svg>Scan again
+                </button>
+            </div>
+            <details id="picker" open>
+                <summary><strong>Choose connections</strong><span class="spacer"></span><span id="motionCount" class="muted small"></span></summary>
+                <div class="tools" id="pickTools">
+                    <input type="search" class="field" id="motionFilter" placeholder="Find a node or input…" aria-label="Find a node or input">
+                    <button class="btn" id="motionSelection">Fusion selection</button>
+                    <button class="btn" id="motionLayers" title="Choose the main Merge foregrounds, front to back. Nested layers stay together.">Scene layers</button>
+                    <button class="btn" id="motionOutput">Final output</button>
+                    <button class="btn ghost" id="motionNone">Clear selection</button>
+                </div>
+                <div id="motionChoices" role="group" aria-label="Image connections"></div>
+                <p class="small muted" id="pickHelp">Choose a Merge’s Foreground to move only that layer. Changing targets clears the plan.</p>
+            </details>
+            <div id="motionIdeas">
+                <ol id="motionOrder"></ol>
+                <p class="muted small" id="motionTip">Refer to targets by number. For an off-centre pivot, give X and Y from 0 to 1, measured from the bottom left.</p>
+                <div class="tools">
+                    <button class="btn" data-prompt="Ease from rest to 110% scale over the first half, then settle back to 100%.">Pulse</button>
+                    <button class="btn" data-prompt="Rotate one turn clockwise around the image centre at constant speed over the full clip.">Spin</button>
+                    <button class="btn" data-prompt="Slide each target up from 10% below its current position, staggered in selection order, with a small overshoot and settle.">Staggered entrance</button>
+                </div>
+            </div>
+        </div>
+        <div id="intro">
+            <h2>What would you like to create?</h2>
+            <p class="muted">Describe an edit or start with an example.</p>
+            <div id="examples">
+                <button class="btn" data-prompt="Create a vector portrait of a person, head and torso, looking around with a subtle head turn.">
+                    <svg aria-hidden="true" viewBox="0 0 64 42"><path d="M17 37c1-11 9-12 12-14M47 37c-1-11-9-12-12-14M24 14c0-11 16-11 16 0v3a8 8 0 0 1-16 0z"/><path class="detail" d="M11 10v20m42-20v20"/><path class="mark" d="M8 7h6v6H8zm42 20h6v6h-6zM23 14c6 0 9-3 10-6l7 6"/></svg>
+                    Vector portrait
+                </button>
+                <button class="btn" data-prompt="Ease from 100% to 115% over 48 frames.">
+                    <svg aria-hidden="true" viewBox="0 0 64 42"><rect class="detail" x="7" y="5" width="50" height="32" rx="3"/><rect x="17" y="11" width="30" height="20" rx="2"/><path class="mark" d="M32 21 52 5m-7 0h7v7M32 21 12 37m7 0h-7v-7"/></svg>
+                    Slow push-in
+                </button>
+                <button class="btn" data-prompt="Slide in a navy lower third from the left over 12 frames, then fade in the title “Olive” over 10 frames.">
+                    <svg aria-hidden="true" viewBox="0 0 64 42"><rect class="detail" x="7" y="5" width="50" height="32" rx="3"/><path d="M20 24h22m-22 5h14"/><path class="mark" d="M13 21v11M4 26h4"/></svg>
+                    Lower third
+                </button>
+                <button class="btn" data-prompt="Rotate from -8 to 0 degrees while scaling from 130% to 100% over 30 frames.">
+                    <svg aria-hidden="true" viewBox="0 0 64 42"><rect class="detail" x="21" y="10" width="22" height="22" rx="2" transform="rotate(-30 32 21)"/><rect x="21" y="10" width="22" height="22" rx="2"/><path class="mark" d="M47 6c6 4 9 9 9 16m-5-4 5 5 4-6"/></svg>
+                    Rotate and settle
+                </button>
+            </div>
+        </div>
+        <div id="requestRow">
+            <p id="request"></p>
+            <button id="reuse" class="btn ghost" hidden>Edit request</button>
+        </div>
+        <article class="card" id="plan" hidden>
+            <strong id="heading">Fusion plan</strong>
+            <div id="drawing" hidden>
+                <canvas width="960" height="540" id="canvas"></canvas>
+                <div class="tools">
+                    <button class="btn" id="play">Play</button>
+                    <input id="scrub" type="range" min="0" value="0" aria-label="Preview frame">
+                    <output id="frameIndex"></output>
+                </div>
+                <details><summary>Model drawing and keyframes</summary><pre id="scene"></pre></details>
+                <button class="btn ghost" id="reviewVectors">Review with vision model</button>
+                <span class="small muted">Sends six draft frames to your chat model for corrections.</span>
+            </div>
+            <p id="timing" class="muted small">Frames count from the render start. Animated values ease between keys and hold outside them.</p>
+            <label id="amount" hidden>Strength <input id="strength" type="range" min="1" max="100" value="100"><output id="percent">100%</output></label>
+            <ol id="steps"></ol>
+            <label id="replaceChoice" hidden><input type="checkbox" id="replaceMotion"> Replace this Transform on the chosen connection</label>
+            <label id="routing"><input type="checkbox" id="publish"> Connect result to MediaOut</label>
+            <p class="muted small" id="route"></p>
+        </article>
+    </section>
+    <footer>
+        <details id="thinking" class="card" open hidden>
+            <summary>
+                <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <strong id="phase" role="status">Thinking…</strong>
+                <span id="model" translate="no"></span>
+                <span id="elapsed" role="timer" translate="no"></span>
+            </summary>
+            <div id="activityBody">
+                <div id="task"></div>
+                <div id="workUpdate" role="status" translate="no" hidden></div>
+                <div id="workDetail" class="small" hidden></div>
+                <div class="small muted" id="progressLine">
+                    <span id="attempt" hidden></span>
+                    <span id="response"></span>
+                    <span id="quiet" hidden></span>
+                </div>
+            </div>
+        </details>
+        <div id="note" role="status"></div>
+        <div id="actions" class="tools" hidden>
+            <button class="btn" id="saveNode" aria-haspopup="menu" hidden>Save animation…</button>
+            <button class="btn accent" id="apply">Review target</button>
+        </div>
+        <div class="composer card">
+            <textarea class="field" rows="2" maxlength="3000" id="prompt" aria-label="Edit request" placeholder="Describe an edit or refine the plan…"></textarea>
+            <div id="composeTools">
+                <div id="liveControls">
+                    <button class="btn" id="live" title="Build layers directly in Fusion after confirmation" disabled>Live vectors</button>
+                    <label id="pack" title="Also create a CustomTool macro"><input type="checkbox" id="singleNode"> Include macro</label>
+                </div>
+                <div class="spacer"></div>
+                <button class="btn" id="design" title="Preview an original drawing before applying it">Design vectors</button>
+                <button class="btn accent" id="send">Plan edit</button>
+                <button class="btn accent" id="stop" hidden>■ Stop</button>
+            </div>
+        </div>
+    </footer>
+</main>
+<script src="draw.js"></script>
+<script src="edit.js"></script>
+</body>
+</html>

@@ -58,7 +58,10 @@ def iter_source_files():
         for filename in sorted(filenames):
             if filename.endswith(SKIP_FILE_SUFFIXES):
                 continue
-            if not filename.endswith(INCLUDE_SUFFIXES):
+            # Bundle only Buddy's synthetic templates, never a user's exported grade.
+            template = (root == os.path.join(SOURCE_DIR, "pages", "buddy_edit", "templates")
+                        and filename in {f"Serial{n}.drx" for n in range(4, 9)})
+            if not template and not filename.endswith(INCLUDE_SUFFIXES):
                 continue
             yield os.path.join(root, filename)
 

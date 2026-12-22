@@ -1,0 +1,383 @@
+{
+ "_comment": "Buddy Edit activity above the prompt.",
+ "Receiving response…": {
+  "日本語": "応答を受信中…",
+  "Español": "Recibiendo respuesta…",
+  "Deutsch": "Antwort wird empfangen…",
+  "Français": "Réception de la réponse…",
+  "한국어": "응답 수신 중…",
+  "中文": "正在接收回复…",
+  "العربية": "جارٍ تلقّي الرد…",
+  "Tiếng Việt": "Đang nhận phản hồi…"
+ },
+ "Waiting for the model to respond…": {
+  "日本語": "モデルの応答を待っています…",
+  "Español": "Esperando la respuesta del modelo…",
+  "Deutsch": "Warten auf die Antwort des Modells…",
+  "Français": "En attente de la réponse du modèle…",
+  "한국어": "모델 응답 대기 중…",
+  "中文": "正在等待模型回复…",
+  "العربية": "في انتظار رد النموذج…",
+  "Tiếng Việt": "Đang chờ mô hình phản hồi…"
+ },
+ "Characters received · {n}": {
+  "日本語": "受信した文字数 · {n}",
+  "Español": "Caracteres recibidos · {n}",
+  "Deutsch": "Empfangene Zeichen · {n}",
+  "Français": "Caractères reçus · {n}",
+  "한국어": "수신한 글자 수 · {n}",
+  "中文": "已接收字符数 · {n}",
+  "العربية": "الأحرف المستلمة · {n}",
+  "Tiếng Việt": "Số ký tự đã nhận · {n}"
+ },
+ "Request {n}": {
+  "日本語": "リクエスト {n}",
+  "Español": "Solicitud {n}",
+  "Deutsch": "Anfrage {n}",
+  "Français": "Requête {n}",
+  "한국어": "요청 {n}",
+  "中文": "请求 {n}",
+  "العربية": "الطلب {n}",
+  "Tiếng Việt": "Yêu cầu {n}"
+ },
+ "Planning Fusion edits…": {
+  "日本語": "Fusion の編集を計画中…",
+  "Español": "Planificando los cambios de Fusion…",
+  "Deutsch": "Fusion-Bearbeitungen werden geplant…",
+  "Français": "Préparation des modifications dans Fusion…",
+  "한국어": "Fusion 편집 계획 중…",
+  "中文": "正在规划 Fusion 编辑…",
+  "العربية": "جارٍ تخطيط تعديلات Fusion…",
+  "Tiếng Việt": "Đang lập kế hoạch chỉnh sửa Fusion…"
+ },
+ "Planning color grade…": {
+  "日本語": "カラーグレーディングを計画中…",
+  "Español": "Planificando el etalonaje…",
+  "Deutsch": "Farbkorrektur wird geplant…",
+  "Français": "Préparation de l’étalonnage…",
+  "한국어": "색보정 계획 중…",
+  "中文": "正在规划调色…",
+  "العربية": "جارٍ تخطيط تدرّج الألوان…",
+  "Tiếng Việt": "Đang lên kế hoạch chỉnh màu…"
+ },
+ "Designing vector layers and animation…": {
+  "日本語": "ベクターレイヤーとアニメーションを設計中…",
+  "Español": "Diseñando capas vectoriales y animación…",
+  "Deutsch": "Vektorebenen und Animation werden entworfen…",
+  "Français": "Création des calques vectoriels et de l’animation…",
+  "한국어": "벡터 레이어와 애니메이션 설계 중…",
+  "中文": "正在设计矢量图层和动画…",
+  "العربية": "جارٍ تصميم الطبقات المتجهة والحركة…",
+  "Tiếng Việt": "Đang thiết kế các lớp vectơ và hoạt ảnh…"
+ },
+ "Reviewing the vector preview…": {
+  "日本語": "ベクタープレビューを確認中…",
+  "Español": "Revisando la vista previa vectorial…",
+  "Deutsch": "Vektorvorschau wird geprüft…",
+  "Français": "Vérification de l’aperçu vectoriel…",
+  "한국어": "벡터 미리보기 검토 중…",
+  "中文": "正在检查矢量预览…",
+  "العربية": "جارٍ مراجعة معاينة الرسم المتجهي…",
+  "Tiếng Việt": "Đang kiểm tra bản xem trước vectơ…"
+ },
+ "Waiting for the first vector layer…": {
+  "日本語": "最初のベクターレイヤーを待っています…",
+  "Español": "Esperando la primera capa vectorial…",
+  "Deutsch": "Warten auf die erste Vektorebene…",
+  "Français": "En attente du premier calque vectoriel…",
+  "한국어": "첫 번째 벡터 레이어 대기 중…",
+  "中文": "正在等待第一个矢量图层…",
+  "العربية": "في انتظار أول طبقة متجهة…",
+  "Tiếng Việt": "Đang chờ lớp vectơ đầu tiên…"
+ },
+ "Live in Fusion · Layers built {n}": {
+  "日本語": "Fusion で作成中 · 作成済みのレイヤー {n}",
+  "Español": "En directo en Fusion · Capas creadas {n}",
+  "Deutsch": "Live in Fusion · Erstellte Ebenen {n}",
+  "Français": "En direct dans Fusion · Calques créés {n}",
+  "한국어": "Fusion에서 작업 중 · 생성한 레이어 {n}",
+  "中文": "正在 Fusion 中实时构建 · 已构建图层 {n}",
+  "العربية": "مباشر في Fusion · الطبقات المنشأة {n}",
+  "Tiếng Việt": "Trực tiếp trong Fusion · Số lớp đã tạo {n}"
+ },
+ "Building Fusion layers…": {
+  "日本語": "Fusion レイヤーを作成中…",
+  "Español": "Creando capas de Fusion…",
+  "Deutsch": "Fusion-Ebenen werden erstellt…",
+  "Français": "Création des calques Fusion…",
+  "한국어": "Fusion 레이어 생성 중…",
+  "中文": "正在构建 Fusion 图层…",
+  "العربية": "جارٍ إنشاء طبقات Fusion…",
+  "Tiếng Việt": "Đang tạo lớp Fusion…"
+ },
+ "Connecting to Codex…": {
+  "日本語": "Codex に接続中…",
+  "Español": "Conectando con Codex…",
+  "Deutsch": "Verbindung mit Codex wird hergestellt…",
+  "Français": "Connexion à Codex…",
+  "한국어": "Codex에 연결 중…",
+  "中文": "正在连接 Codex…",
+  "العربية": "جارٍ الاتصال بـ Codex…",
+  "Tiếng Việt": "Đang kết nối với Codex…"
+ },
+ "Codex received the request.": {
+  "日本語": "Codex がリクエストを受け取りました。",
+  "Español": "Codex recibió la solicitud.",
+  "Deutsch": "Codex hat die Anfrage empfangen.",
+  "Français": "Codex a reçu la demande.",
+  "한국어": "Codex가 요청을 받았습니다.",
+  "中文": "Codex 已收到请求。",
+  "العربية": "تلقّى Codex الطلب.",
+  "Tiếng Việt": "Codex đã nhận yêu cầu."
+ },
+ "Codex is working on the edit…": {
+  "日本語": "Codex が編集を処理中…",
+  "Español": "Codex está preparando la edición…",
+  "Deutsch": "Codex bearbeitet die Anfrage…",
+  "Français": "Codex prépare la modification…",
+  "한국어": "Codex가 편집을 처리하고 있습니다…",
+  "中文": "Codex 正在处理编辑…",
+  "العربية": "يعمل Codex على التعديل…",
+  "Tiếng Việt": "Codex đang xử lý chỉnh sửa…"
+ },
+ "Codex is reconnecting…": {
+  "日本語": "Codex が再接続中…",
+  "Español": "Codex se está reconectando…",
+  "Deutsch": "Codex stellt die Verbindung wieder her…",
+  "Français": "Codex se reconnecte…",
+  "한국어": "Codex가 다시 연결 중입니다…",
+  "中文": "Codex 正在重新连接…",
+  "العربية": "يعيد Codex الاتصال…",
+  "Tiếng Việt": "Codex đang kết nối lại…"
+ },
+ "No update for {n}s": {
+  "日本語": "{n} 秒間更新なし",
+  "Español": "Sin novedades durante {n} s",
+  "Deutsch": "Keine Aktualisierung seit {n} s",
+  "Français": "Aucune mise à jour depuis {n} s",
+  "한국어": "{n}초 동안 업데이트 없음",
+  "中文": "已 {n} 秒没有更新",
+  "العربية": "لم يرد تحديث منذ {n} ث",
+  "Tiếng Việt": "Không có cập nhật trong {n} giây"
+ },
+ "Codex timed out after {n} seconds without progress. Try again.": {
+  "日本語": "{n} 秒間進捗がなかったため Codex がタイムアウトしました。もう一度お試しください。",
+  "Español": "Codex agotó el tiempo de espera tras {n} segundos sin progreso. Inténtalo de nuevo.",
+  "Deutsch": "Codex hat nach {n} Sekunden ohne Fortschritt abgebrochen. Versuche es erneut.",
+  "Français": "Codex a expiré après {n} secondes sans progression. Réessayez.",
+  "한국어": "{n}초 동안 진행이 없어 Codex 대기 시간이 초과되었습니다. 다시 시도하세요.",
+  "中文": "Codex 已连续 {n} 秒没有进展，已超时。请重试。",
+  "العربية": "انتهت مهلة Codex بعد {n} ثانية دون تقدّم. حاول مجددًا.",
+  "Tiếng Việt": "Codex đã hết thời gian chờ sau {n} giây không có tiến triển. Hãy thử lại."
+ },
+ "Codex timed out during {method}. Check the connection and try again.": {
+  "日本語": "{method} 中に Codex がタイムアウトしました。接続を確認して再試行してください。",
+  "Español": "Codex agotó el tiempo de espera durante {method}. Comprueba la conexión e inténtalo de nuevo.",
+  "Deutsch": "Zeitüberschreitung bei Codex während {method}. Prüfe die Verbindung und versuche es erneut.",
+  "Français": "Délai dépassé pendant {method}. Vérifiez la connexion et réessayez.",
+  "한국어": "{method} 중 Codex 시간이 초과되었습니다. 연결을 확인하고 다시 시도하세요.",
+  "中文": "Codex 在 {method} 期间超时。请检查连接后重试。",
+  "العربية": "انتهت مهلة Codex أثناء {method}. تحقق من الاتصال وحاول مجددًا.",
+  "Tiếng Việt": "Codex hết thời gian chờ trong {method}. Kiểm tra kết nối rồi thử lại."
+ },
+ "Drafting keyframes for “{layer}”": {
+  "日本語": "「{layer}」のキーフレームを作成中",
+  "Español": "Preparando fotogramas clave para «{layer}»",
+  "Deutsch": "Keyframes für „{layer}“ werden entworfen",
+  "Français": "Préparation des images clés de « {layer} »",
+  "한국어": "‘{layer}’ 키프레임 작성 중",
+  "中文": "正在为“{layer}”设计关键帧",
+  "العربية": "جارٍ إعداد الإطارات الرئيسية لـ «{layer}»",
+  "Tiếng Việt": "Đang soạn khung hình chính cho “{layer}”"
+ },
+ "Drafting layer “{layer}”": {
+  "日本語": "レイヤー「{layer}」を設計中",
+  "Español": "Preparando la capa «{layer}»",
+  "Deutsch": "Ebene „{layer}“ wird entworfen",
+  "Français": "Préparation du calque « {layer} »",
+  "한국어": "‘{layer}’ 레이어 작성 중",
+  "中文": "正在设计图层“{layer}”",
+  "العربية": "جارٍ إعداد الطبقة «{layer}»",
+  "Tiếng Việt": "Đang soạn lớp “{layer}”"
+ },
+ "Drafting a {step} node": {
+  "日本語": "{step} ノードを設計中",
+  "Español": "Preparando un nodo {step}",
+  "Deutsch": "Knoten {step} wird entworfen",
+  "Français": "Préparation du nœud {step}",
+  "한국어": "{step} 노드 설계 중",
+  "中文": "正在设计 {step} 节点",
+  "العربية": "جارٍ إعداد عقدة {step}",
+  "Tiếng Việt": "Đang soạn nút {step}"
+ },
+ "Preparing the {key} look": {
+  "日本語": "{key} のルックを準備中",
+  "Español": "Preparando el aspecto {key}",
+  "Deutsch": "Look „{key}“ wird vorbereitet",
+  "Français": "Préparation du rendu {key}",
+  "한국어": "{key} 룩 준비 중",
+  "中文": "正在准备 {key} 风格",
+  "العربية": "جارٍ تجهيز مظهر {key}",
+  "Tiếng Việt": "Đang chuẩn bị phong cách {key}"
+ },
+ "Drafting {key} · {value}": {
+  "日本語": "{key} を調整中 · {value}",
+  "Español": "Preparando {key} · {value}",
+  "Deutsch": "{key} wird vorbereitet · {value}",
+  "Français": "Préparation de {key} · {value}",
+  "한국어": "{key} 조정 중 · {value}",
+  "中文": "正在调整 {key} · {value}",
+  "العربية": "جارٍ إعداد {key} · {value}",
+  "Tiếng Việt": "Đang điều chỉnh {key} · {value}"
+ },
+ "{step} · Frames {start}–{end}": {
+  "日本語": "{step} · フレーム {start}～{end}",
+  "Español": "{step} · Fotogramas {start}–{end}",
+  "Deutsch": "{step} · Frames {start}–{end}",
+  "Français": "{step} · Images {start}–{end}",
+  "한국어": "{step} · 프레임 {start}–{end}",
+  "中文": "{step} · 帧 {start}–{end}",
+  "العربية": "{step} · الإطارات {start}–{end}",
+  "Tiếng Việt": "{step} · Khung hình {start}–{end}"
+ },
+ "Build complete layers directly in the open Fusion composition after confirmation.": {
+  "日本語": "確認後、完成したレイヤーを開いている Fusion コンポジションに直接作成します。",
+  "Español": "Tras confirmar, se crean las capas completas en la composición de Fusion abierta.",
+  "Deutsch": "Nach Bestätigung werden fertige Ebenen direkt in der offenen Fusion-Komposition erstellt.",
+  "Français": "Après confirmation, les calques terminés sont créés dans la composition Fusion ouverte.",
+  "한국어": "확인 후 열려 있는 Fusion 컴포지션에 완성된 레이어를 바로 생성합니다.",
+  "中文": "确认后直接在打开的 Fusion 合成中创建完整图层。",
+  "العربية": "بعد التأكيد تُنشأ الطبقات المكتملة مباشرةً في تركيبة Fusion المفتوحة.",
+  "Tiếng Việt": "Sau khi xác nhận, các lớp hoàn chỉnh sẽ được tạo trong bố cục Fusion đang mở."
+ },
+ "Live vectors builds directly in Fusion after confirmation. Design vectors previews the artwork first. Plan edit drafts transforms, titles and panels.": {
+  "日本語": "Live vectors は確認後に Fusion で直接作成します。Design vectors はまず絵をプレビューします。Plan edit は変形、タイトル、パネルの下書きを作成します。",
+  "Español": "Live vectors crea directamente en Fusion tras confirmar. Design vectors muestra una vista previa. Plan edit prepara transformaciones, títulos y paneles.",
+  "Deutsch": "Live vectors erstellt nach Bestätigung direkt in Fusion. Design vectors zeigt zuerst eine Vorschau. Plan edit entwirft Transformationen, Titel und Flächen.",
+  "Français": "Live vectors crée directement dans Fusion après confirmation. Design vectors affiche un aperçu. Plan edit prépare les transformations, titres et panneaux.",
+  "한국어": "Live vectors는 확인 후 Fusion에 바로 생성합니다. Design vectors는 그림을 먼저 보여 줍니다. Plan edit는 변형, 제목, 패널을 설계합니다.",
+  "中文": "Live vectors 在确认后直接在 Fusion 中创建。Design vectors 先预览图稿。Plan edit 起草变换、标题和面板。",
+  "العربية": "ينشئ Live vectors العناصر في Fusion بعد التأكيد. يعرض Design vectors معاينة أولًا. ويُعدّ Plan edit مسودة للتحويلات والعناوين واللوحات.",
+  "Tiếng Việt": "Live vectors tạo trực tiếp trong Fusion sau khi xác nhận. Design vectors hiển thị bản xem trước. Plan edit soạn các phép biến đổi, tiêu đề và bảng."
+ },
+ "Open drawing…": {
+  "日本語": "描画を開く…",
+  "Español": "Abrir dibujo…",
+  "Deutsch": "Zeichnung öffnen…",
+  "Français": "Ouvrir un dessin…",
+  "한국어": "그림 열기…",
+  "中文": "打开绘图…",
+  "العربية": "فتح رسم…",
+  "Tiếng Việt": "Mở bản vẽ…"
+ },
+ "Save animation…": {
+  "日本語": "アニメーションを保存…",
+  "Español": "Guardar animación…",
+  "Deutsch": "Animation speichern…",
+  "Français": "Enregistrer l’animation…",
+  "한국어": "애니메이션 저장…",
+  "中文": "保存动画…",
+  "العربية": "حفظ الحركة…",
+  "Tiếng Việt": "Lưu hoạt ảnh…"
+ },
+ "Fusion macro (.setting)": {
+  "日本語": "Fusion マクロ (.setting)",
+  "Español": "Macro de Fusion (.setting)",
+  "Deutsch": "Fusion-Makro (.setting)",
+  "Français": "Macro Fusion (.setting)",
+  "한국어": "Fusion 매크로 (.setting)",
+  "中文": "Fusion 宏 (.setting)",
+  "العربية": "ماكرو Fusion (.setting)",
+  "Tiếng Việt": "Macro Fusion (.setting)"
+ },
+ "Editable Fusion nodes (.setting)": {
+  "日本語": "編集可能な Fusion ノード (.setting)",
+  "Español": "Nodos editables de Fusion (.setting)",
+  "Deutsch": "Bearbeitbare Fusion-Knoten (.setting)",
+  "Français": "Nœuds Fusion modifiables (.setting)",
+  "한국어": "편집 가능한 Fusion 노드 (.setting)",
+  "中文": "可编辑的 Fusion 节点 (.setting)",
+  "العربية": "عقد Fusion قابلة للتحرير (.setting)",
+  "Tiếng Việt": "Các nút Fusion có thể chỉnh sửa (.setting)"
+ },
+ "Fusion composition (.comp)": {
+  "日本語": "Fusion コンポジション (.comp)",
+  "Español": "Composición de Fusion (.comp)",
+  "Deutsch": "Fusion-Komposition (.comp)",
+  "Français": "Composition Fusion (.comp)",
+  "한국어": "Fusion 컴포지션 (.comp)",
+  "中文": "Fusion 合成 (.comp)",
+  "العربية": "تركيبة Fusion (.comp)",
+  "Tiếng Việt": "Bố cục Fusion (.comp)"
+ },
+ "Buddy drawing (.json)": {
+  "日本語": "Buddy の描画 (.json)",
+  "Español": "Dibujo de Buddy (.json)",
+  "Deutsch": "Buddy-Zeichnung (.json)",
+  "Français": "Dessin Buddy (.json)",
+  "한국어": "Buddy 그림 (.json)",
+  "中文": "Buddy 绘图 (.json)",
+  "العربية": "رسم Buddy (.json)",
+  "Tiếng Việt": "Bản vẽ Buddy (.json)"
+ },
+ "Project changes are off for Ask Buddy and Buddy Edit.": {
+  "日本語": "Ask Buddy と Buddy Edit のプロジェクト変更は無効です。",
+  "Español": "Los cambios de proyecto están desactivados para Ask Buddy y Buddy Edit.",
+  "Deutsch": "Projektänderungen sind für Ask Buddy und Buddy Edit deaktiviert.",
+  "Français": "Les modifications du projet sont désactivées pour Ask Buddy et Buddy Edit.",
+  "한국어": "Ask Buddy 및 Buddy Edit에서 프로젝트 변경이 꺼져 있습니다.",
+  "中文": "Ask Buddy 和 Buddy Edit 的项目修改权限已关闭。",
+  "العربية": "تعديلات المشروع معطلة في Ask Buddy وBuddy Edit.",
+  "Tiếng Việt": "Quyền thay đổi dự án của Ask Buddy và Buddy Edit đang tắt."
+ },
+ "Project changes are off": {
+  "日本語": "プロジェクトの変更は無効です",
+  "Español": "Los cambios en el proyecto están desactivados",
+  "Deutsch": "Projektänderungen sind deaktiviert",
+  "Français": "Les modifications du projet sont désactivées",
+  "한국어": "프로젝트 변경이 꺼져 있습니다",
+  "中文": "项目修改权限已关闭",
+  "العربية": "تعديلات المشروع معطلة",
+  "Tiếng Việt": "Quyền thay đổi dự án đang tắt"
+ },
+ "You can preview and save animations. Enable changes to use Live vectors or apply edits in Fusion.": {
+  "日本語": "アニメーションのプレビューと保存ができます。Live vectors を使う場合や Fusion に編集を適用する場合は、変更を有効にしてください。",
+  "Español": "Puedes previsualizar y guardar animaciones. Activa los cambios para usar Live vectors o aplicar ediciones en Fusion.",
+  "Deutsch": "Du kannst Animationen in der Vorschau ansehen und speichern. Aktiviere Änderungen, um Live vectors zu nutzen oder Bearbeitungen in Fusion anzuwenden.",
+  "Français": "Vous pouvez prévisualiser et enregistrer des animations. Activez les modifications pour utiliser Live vectors ou appliquer vos retouches dans Fusion.",
+  "한국어": "애니메이션을 미리 보고 저장할 수 있습니다. Live vectors를 사용하거나 Fusion에 편집 내용을 적용하려면 프로젝트 변경을 켜세요.",
+  "中文": "你可以预览和保存动画。要使用 Live vectors 或在 Fusion 中应用编辑，请开启修改权限。",
+  "العربية": "يمكنك معاينة الرسوم المتحركة وحفظها. فعّل التعديلات لاستخدام Live vectors أو تطبيق التعديلات في Fusion.",
+  "Tiếng Việt": "Bạn có thể xem trước và lưu hoạt ảnh. Hãy bật quyền thay đổi để dùng Live vectors hoặc áp dụng chỉnh sửa trong Fusion."
+ },
+ "You can preview grades. Enable changes to apply them in Resolve.": {
+  "日本語": "カラーグレーディングをプレビューできます。Resolve に適用するには変更を有効にしてください。",
+  "Español": "Puedes previsualizar los ajustes de color. Activa los cambios para aplicarlos en Resolve.",
+  "Deutsch": "Du kannst Farbkorrekturen in der Vorschau ansehen. Aktiviere Änderungen, um sie in Resolve anzuwenden.",
+  "Français": "Vous pouvez prévisualiser les étalonnages. Activez les modifications pour les appliquer dans Resolve.",
+  "한국어": "색보정을 미리 볼 수 있습니다. Resolve에 적용하려면 프로젝트 변경을 켜세요.",
+  "中文": "你可以预览调色效果。要在 Resolve 中应用调色，请开启修改权限。",
+  "العربية": "يمكنك معاينة تصحيحات الألوان. فعّل التعديلات لتطبيقها في Resolve.",
+  "Tiếng Việt": "Bạn có thể xem trước các hiệu chỉnh màu. Hãy bật quyền thay đổi để áp dụng chúng trong Resolve."
+ },
+ "This drawing is too large.": {
+  "日本語": "この描画は大きすぎます。",
+  "Español": "El dibujo es demasiado grande.",
+  "Deutsch": "Diese Zeichnung ist zu groß.",
+  "Français": "Ce dessin est trop volumineux.",
+  "한국어": "그림이 너무 큽니다.",
+  "中文": "此绘图过大。",
+  "العربية": "هذا الرسم كبير جدًا.",
+  "Tiếng Việt": "Bản vẽ quá lớn."
+ },
+ "Choose a file ending in {suffix}.": {
+  "日本語": "拡張子が {suffix} のファイルを選んでください。",
+  "Español": "Elige un archivo que termine en {suffix}.",
+  "Deutsch": "Wähle eine Datei mit der Endung {suffix}.",
+  "Français": "Choisissez un fichier avec l’extension {suffix}.",
+  "한국어": "확장자가 {suffix}인 파일을 선택하세요.",
+  "中文": "请选择以 {suffix} 结尾的文件。",
+  "العربية": "اختر ملفًا ينتهي بـ {suffix}.",
+  "Tiếng Việt": "Chọn tệp có đuôi {suffix}."
+ }
+}

@@ -411,15 +411,14 @@ def shell_pages(shared, autostart, autostart_available=True, updates=None, tools
 
 BACKUP_INCLUDES = ("Buddy's settings and every tool's, Ask Buddy's chats and instructions, transcripts and subtitles, "
                    "palettes, time entries, and Web's bookmarks and history.")
-# API keys: locked to the Windows account on Windows, as typed anywhere else
-# (core/secrets_store.py).
+# API keys are protected separately from the backup (core/secrets_store.py).
 BACKUP_LEAVES_OUT = ("Left out: models and AI engines (downloaded again), web sign-ins and browsing data, and your "
                      "Buddy Network account (Account › Move to another PC moves it). API keys come back only on this "
                      "Windows account – on another PC, type them in again."
                      if sys.platform == "win32" else
                      "Left out: models and AI engines (downloaded again), web sign-ins and browsing data, and your "
-                     "Buddy Network account (Account › Move to another PC moves it). Your AI providers' API keys are in "
-                     "it as you typed them – keep the file somewhere private.")
+                     "Buddy Network account (Account › Move to another PC moves it). Restoring API keys requires the "
+                     "original Mac login Keychain. Without it, enter the keys again.")
 
 
 def backup_page(shared, state):

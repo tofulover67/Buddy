@@ -1413,11 +1413,11 @@ class ShellWindow(QMainWindow):
         other.removeWidget(page)
         stack.addWidget(page)
 
-    def _show_side(self, tool_id):
+    def _show_side(self, tool_id, remember=True):
         """Puts `tool_id` on the right (falling back to the first choice),
         or empties the right side when dual view is off."""
         choices = self.side_choices()
-        if tool_id not in choices:
+        if tool_id not in choices and (remember or tool_id not in self.pages):
             tool_id = choices[0] if choices else None
         for i in reversed(range(self.side_stack.count())):
             page = self.side_stack.widget(i)
@@ -1431,7 +1431,7 @@ class ShellWindow(QMainWindow):
             newly_shown = self.side_stack.indexOf(page) < 0
             self._place_page(page, self.side_stack)
             self.side_stack.setCurrentWidget(page)
-            if tool_id != self.shared_settings.get("split_tool"):
+            if remember and tool_id != self.shared_settings.get("split_tool"):
                 self.shared_settings["split_tool"] = tool_id
                 self.shared_settings.save()
             if newly_shown:
@@ -2025,6 +2025,26 @@ class ShellWindow(QMainWindow):
         x = max(available.left(), min(frame.left(), available.right() - width + 1))
         y = max(available.top(), min(frame.top(), available.bottom() - height + 1))
         self.move(x, y)
+
+    def show_with_chat(self, tool_id, payload=None):
+        """Use the live tool beside Ask without saving a different layout."""
+        holder = self.pages.get(tool_id) or next(
+            (p for p in self.pages.values() if tool_id in getattr(p, "SUB_TOOLS", ())), None)
+        if holder is None or holder.is_placeholder or holder.tool_id == "manual_chat":
+            return False
+        if self._layout == "desktop" or self._current_tool_id != "manual_chat":
+            return self.switch_tool(tool_id, payload)
+        target = holder
+        if tool_id != holder.tool_id:
+            holder.show_tool(tool_id)
+            target = next((p for p in holder.by_tab.values() if p.tool_id == tool_id), None)
+        self._split_on = True
+        self._show_side(holder.tool_id, remember=False)
+        self.side_pane.setVisible(True)
+        self._fit_panes()
+        self._balance_panes()
+        QTimer.singleShot(0, self._balance_panes)
+        return self._hand_over(target, payload)
 
     def switch_tool(self, tool_id, payload=None):
         """Bring a tool to the front. With `payload` (a dict), the tool is

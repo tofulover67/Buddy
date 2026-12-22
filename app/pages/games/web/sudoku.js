@@ -411,6 +411,11 @@ const sudoku = (() => {
             if (e.code === "KeyZ" && !e.shiftKey) { e.preventDefault(); takeBack(); }
             return;
         }
+        // Keep arrow navigation repeatable, but toggle notes and pause only once per press.
+        if (e.repeat && (e.code === "KeyN" || e.code === "KeyP" || /^(Digit|Numpad)[1-9]$/.test(e.code))) {
+            e.preventDefault();
+            return;
+        }
         if (state === "paused") {
             if (e.code === "Space" || e.code === "Enter" || e.code === "KeyP") { e.preventDefault(); resume(); }
             return;

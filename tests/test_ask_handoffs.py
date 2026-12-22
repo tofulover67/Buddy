@@ -194,6 +194,17 @@ class ChatPageTests(unittest.TestCase):
         page.on_open_tool({"tool_id": "transcribe"})             # not the offered one: opened as it is
         self.assertEqual(host.calls[-1], ("transcribe", None))
 
+    def test_old_web_offers_cannot_navigate(self):
+        host = ChatHost()
+        web = mock.Mock(is_placeholder=False)
+        host.pages = {"web": web}
+        page = self.page(host)
+        page._set_offer({"tool_id": "web", "label": "Open Web", "reason": "",
+                         "prefill": "https://example.com", "handoff": {"text": "ignored"}})
+        page.on_open_tool({"tool_id": "web"})
+        self.assertEqual(host.calls, [("web", None)])
+        web.prefill.assert_not_called()
+
     def test_a_tool_that_would_not_take_it_says_so(self):
         page = self.page(ChatHost(took=False))
         page._set_offer({"tool_id": "media_relink", "label": "Open Media Relink", "reason": "r",

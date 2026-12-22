@@ -4670,15 +4670,15 @@
   "العربية": "تم نسخ {files} ملفًا إلى {path} ({size}).",
   "Tiếng Việt": "Đã sao lưu {files} tệp vào {path} ({size})."
  },
- "Left out: models and AI engines (downloaded again), web sign-ins and browsing data, and your Buddy Network account (Account › Move to another PC moves it). Your AI providers' API keys are in it as you typed them – keep the file somewhere private.": {
-  "日本語": "含まれないもの: モデルと AI エンジン（再ダウンロードされます）、Web のサインインと閲覧データ、Buddy Network のアカウント（アカウント › 別の PC へ移動 で移せます）。AI プロバイダーの API キーは入力したまま含まれるので、ファイルは人に見られない場所に保管してください。",
-  "Español": "No incluye: modelos y motores de IA (se descargan de nuevo), inicios de sesión y datos de navegación de Web, ni tu cuenta de Buddy Network (Cuenta › Mover a otro PC la traslada). Las claves de API de tus proveedores de IA van en ella tal como las escribiste: guarda el archivo en un lugar privado.",
-  "Deutsch": "Nicht dabei: Modelle und KI-Engines (werden neu geladen), Web-Anmeldungen und Browserdaten sowie dein Buddy-Network-Konto (Konto › Auf anderen PC umziehen nimmt es mit). Die API-Schlüssel deiner KI-Anbieter sind so darin, wie du sie eingegeben hast – bewahre die Datei privat auf.",
-  "Français": "Exclus : modèles et moteurs d'IA (retéléchargés), connexions et données de navigation Web, et votre compte Buddy Network (Compte › Passer à un autre PC le déplace). Les clés d'API de vos fournisseurs d'IA y sont telles que saisies – gardez le fichier en lieu sûr.",
-  "한국어": "빠지는 것: 모델과 AI 엔진(다시 받습니다), Web 로그인과 탐색 데이터, Buddy Network 계정(계정 › 다른 PC로 옮기기로 옮깁니다). AI 제공자의 API 키는 입력한 그대로 들어 있으니 파일을 남이 볼 수 없는 곳에 두세요.",
-  "中文": "不包括：模型和 AI 引擎（会重新下载）、Web 的登录和浏览数据，以及你的 Buddy Network 账户（账户 › 迁移到另一台电脑 可迁移）。你的 AI 服务商 API 密钥按输入原样包含在内——请把文件放在私密的地方。",
-  "العربية": "لا يشمل: النماذج ومحركات الذكاء الاصطناعي (تُنزّل من جديد)، وتسجيلات الدخول وبيانات التصفح في Web، وحساب Buddy Network (الحساب › الانتقال إلى كمبيوتر آخر ينقله). مفاتيح API لمزودي الذكاء الاصطناعي موجودة فيه كما كتبتها – احفظ الملف في مكان خاص.",
-  "Tiếng Việt": "Không gồm: mô hình và engine AI (sẽ tải lại), đăng nhập và dữ liệu duyệt web của Web, và tài khoản Buddy Network (Tài khoản › Chuyển sang PC khác để chuyển nó). Khóa API của các nhà cung cấp AI nằm trong đó đúng như bạn đã nhập – hãy cất tệp ở nơi riêng tư."
+ "Left out: models and AI engines (downloaded again), web sign-ins and browsing data, and your Buddy Network account (Account › Move to another PC moves it). Restoring API keys requires the original Mac login Keychain. Without it, enter the keys again.": {
+  "日本語": "含まれないもの: モデルと AI エンジン（再ダウンロードされます）、Web のサインインと閲覧データ、Buddy Network のアカウント（アカウント › 別の PC へ移動 で移せます）。API キーの復元には元の Mac のログインキーチェーンが必要です。ない場合はキーを再入力してください。",
+  "Español": "No incluye: modelos y motores de IA (se descargan de nuevo), inicios de sesión y datos de navegación de Web, ni tu cuenta de Buddy Network (Cuenta › Mover a otro PC la traslada). Para restaurar las claves de API necesitas el llavero de inicio de sesión original del Mac. Si no lo tienes, vuelve a introducirlas.",
+  "Deutsch": "Nicht dabei: Modelle und KI-Engines (werden neu geladen), Web-Anmeldungen und Browserdaten sowie dein Buddy-Network-Konto (Konto › Auf anderen PC umziehen nimmt es mit). Zum Wiederherstellen der API-Schlüssel brauchst du den ursprünglichen Anmeldeschlüsselbund des Mac. Sonst gib die Schlüssel erneut ein.",
+  "Français": "Exclus : modèles et moteurs d'IA (retéléchargés), connexions et données de navigation Web, et votre compte Buddy Network (Compte › Passer à un autre PC le déplace). Pour restaurer les clés d’API, il faut le trousseau de session d’origine du Mac. Sinon, saisissez-les à nouveau.",
+  "한국어": "빠지는 것: 모델과 AI 엔진(다시 받습니다), Web 로그인과 탐색 데이터, Buddy Network 계정(계정 › 다른 PC로 옮기기로 옮깁니다). API 키를 복원하려면 원래 Mac의 로그인 키체인이 필요합니다. 없으면 키를 다시 입력하세요.",
+  "中文": "不包括：模型和 AI 引擎（会重新下载）、Web 的登录和浏览数据，以及你的 Buddy Network 账户（账户 › 迁移到另一台电脑 可迁移）。恢复 API 密钥需要原 Mac 的登录钥匙串。若无法使用，请重新输入密钥。",
+  "العربية": "لا يشمل: النماذج ومحركات الذكاء الاصطناعي (تُنزّل من جديد)، وتسجيلات الدخول وبيانات التصفح في Web، وحساب Buddy Network (الحساب › الانتقال إلى كمبيوتر آخر ينقله). تتطلب استعادة مفاتيح API سلسلة مفاتيح تسجيل الدخول الأصلية على Mac. إذا لم تتوفر، فأدخل المفاتيح من جديد.",
+  "Tiếng Việt": "Không gồm: mô hình và engine AI (sẽ tải lại), đăng nhập và dữ liệu duyệt web của Web, và tài khoản Buddy Network (Tài khoản › Chuyển sang PC khác để chuyển nó). Để khôi phục khóa API, bạn cần chuỗi khóa đăng nhập ban đầu của máy Mac. Nếu không có, hãy nhập lại khóa."
  },
  "Footage Search": {
   "日本語": "映像検索",

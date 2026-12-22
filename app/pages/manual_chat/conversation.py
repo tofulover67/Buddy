@@ -17,9 +17,8 @@ from datetime import datetime
 from . import actions
 
 WELCOME = (
-    "Ask about DaVinci Resolve and I'll answer from the reference manual, "
-    "with chapter and page citations. If Resolve is running I can also read "
-    "your open project to answer about your actual settings."
+    "Ask about DaVinci Resolve or describe an edit. "
+    "You can review proposed changes before applying them."
 )
 
 # Typed into the chat box, answered locally. Deliberately NOT sent to the
@@ -105,7 +104,7 @@ def help_text(writes_on: bool) -> str:
         "- what is on your timeline, and any clips whose frame rate or "
         "resolution does not match it",
         "- your timeline markers",
-        "- what every other Buddy tool does, and I can offer you one",
+        "- what other Buddy tools can do and which actions you can run from chat",
         "",
     ]
 

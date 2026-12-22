@@ -477,7 +477,10 @@ function autosize() {
 function ask(text) {
     text = (text || "").trim();
     if ((!text && !pictureCount) || sending) return;
-    send("send", replacing ? {text, replace: true} : {text});
+    const request = replacing ? {text, replace: true} : {text};
+    if ($("shareNames").checked) request.share_names = true;
+    $("shareNames").checked = false;
+    send("send", request);
     setReplacing(false);
     input.value = "";
     autosize();

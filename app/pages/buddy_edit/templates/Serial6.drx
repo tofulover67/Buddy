@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--DbAppVer="19.1.3.0007" DbPrjVer="14"-->
+<Gallery::GyStill DbId="63f31158-7f89-54f3-8527-0458ad35a5ff">
+ <FieldsBlob/><SrcHint/><SrcType>1</SrcType><GalleryPath/>
+ <Label>Buddy Serial 6</Label><RecTC>00:00:00:00</RecTC><SrcTC>00:00:00:00</SrcTC>
+ <DpxDescriptor>50</DpxDescriptor><Width>1920</Width><Height>1080</Height>
+ <BitDepth>10</BitDepth><PAR>1</PAR><Endianship>1</Endianship>
+ <CreateTime>2025-01-01T00:00:00.000</CreateTime>
+ <pClipFullVer><ListMgt::LmVersion DbId="f85912fc-c77f-5e08-8b88-41972586dece"><FieldsBlob/><Name/><HasCorrection>true</HasCorrection><VerType>0</VerType><ImplVersion>1</ImplVersion><IncludedInRecording>true</IncludedInRecording><FlatPassEnabled>false</FlatPassEnabled><RGBAOutputEnabled>false</RGBAOutputEnabled><Body>8128b52ffd60be004d0800220f3835604dd301301804146912269e8880508840f9196fdbd06f2d18658ad876d67bd206f3b3b5f42eadcd2b494bbfb4d9fba4ddd6f6ee1611f851efe3be106ba727316d547117fc13eee85106da57dcf59f1efa8f307356292b745a41507d4eabe7a9f1b48a14aee01b2b3cad0644acec19b71b4062a1963fb8300bcdca369a0541014aecd3d02b9ac6cab40b6338cd36f6730ac5655d58d5b4c4ed4a0e0b3b3ee122414636f2046c2830c9396b9cd249c6c120e04755641b0d8691d1704bdc2ef4b0afe12917a9ebbacee11c9632a570ee4ad92e64c72138d752bec1f47a3e76d00f0066abd288d63c70339501d00c10e3e50ae08649ddb3aa98b0463184046b84a4e2b8833206</Body><UseVersionClipProcParams>true</UseVersionClipProcParams></ListMgt::LmVersion></pClipFullVer>
+ <pTrackVer><ListMgt::LmVersion DbId="ebf2bf5c-40a3-5a4d-803f-7b139c57bd58"><FieldsBlob/><Name/><HasCorrection>false</HasCorrection><VerType>1</VerType><ImplVersion>1</ImplVersion><IncludedInRecording>true</IncludedInRecording><FlatPassEnabled>false</FlatPassEnabled><RGBAOutputEnabled>false</RGBAOutputEnabled><Body>8128b52ffd20684103000a4408ffffffff0f10011a2208800f10b8081d0000803f20800f28b808350000803f38800f40b80848ffffffff0f20c2fb124a0408021040520408031040580160808bd2bb061a2020be0128b401380140554a00520c0a0a08818080800c1202100260808bd2bb06</Body><UseVersionClipProcParams>true</UseVersionClipProcParams></ListMgt::LmVersion></pTrackVer>
+ <PrimaryCCMode>0</PrimaryCCMode>
+</Gallery::GyStill>

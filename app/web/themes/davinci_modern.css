@@ -1,0 +1,15 @@
+/* The matte shell and soft controls carry through tools and dialog pages. */
+html[data-family="davinci_modern"] .nav-heading { font-weight: 600; letter-spacing: .4px; }
+html[data-family="davinci_modern"] .shell-header { padding: 8px 14px; }
+html[data-family="davinci_modern"] .btn.ghost { font-weight: 500; }
+html[data-family="davinci_modern"] .btn.accent:enabled { box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+html[data-family="davinci_modern"] .chat .bar { padding-bottom: 8px; border-bottom: 1px solid var(--card-border); }
+html[data-family="davinci_modern"] .chat .transcript { background: transparent; border-color: transparent; box-shadow: none; }
+html[data-family="davinci_modern"] .chat #work .editCard { border-color: var(--card-border); }
+html[data-family="davinci_modern"] .chat #transcript .editCard { background: var(--card-bg); }
+html[data-family="davinci_modern"] .chat #inspector .editCard { box-shadow: none; }
+html[data-family="davinci_modern"] .chat .composer { padding: 10px 12px; }
+html[data-family="davinci_modern"] .chat .composer:focus-within { border-color: var(--btn-hover-border); }
+html[data-family="davinci_modern"] .chat #inspectorToggle[aria-pressed=true] {
+    background: var(--nav-active-bg); color: var(--nav-active-fg); border-color: var(--card-border);
+}

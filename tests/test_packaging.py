@@ -82,6 +82,8 @@ class PackagingTests(unittest.TestCase):
                 b.build()
             with zipfile.ZipFile(out) as z:
                 shipped = z.read("buddy/requirements.txt").decode("utf-8")
+                self.assertEqual(sorted(n for n in z.namelist() if n.endswith(".drx")),
+                                 [f"buddy/pages/buddy_edit/templates/Serial{i}.drx" for i in range(4, 9)])
         self.assertEqual(shipped.replace("\r\n", "\n"),
                          (ROOT / "installer" / "requirements.txt").read_text(encoding="utf-8").replace("\r\n", "\n"))
 

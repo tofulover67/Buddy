@@ -637,6 +637,14 @@ THEMES = {
         "default_subtheme": "DaVinci",
         "subthemes": ["DaVinci", *RESOLVE_VARIANTS],
     },
+    "DaVinciModern": {
+        "label": "DaVinci Modern",
+        "shape": "davinci_modern",
+        "status": "saas",
+        "selection": "container",
+        "default_subtheme": "DaVinci",
+        "subthemes": ["DaVinci", *RESOLVE_VARIANTS],
+    },
     "Default": {
         "label": "Don't be evil",
         "shape": "default",
@@ -876,6 +884,8 @@ def derive_panel(surface, theme=None):
     """The panel colour Custom uses when the user has not picked one.
     Under Default (Resolve's look) on a dark background it's Resolve's own
     step from window to panel, so Custom starts out as DaVinci."""
+    if theme == "DaVinciModern" and not _is_light(surface):
+        return _stepped(surface, _rgb_step(_MODERN_PANEL, _MODERN_WINDOW))
     if theme in THEMES and THEMES[theme]["shape"] == "resolve" and not _is_light(surface):
         return _stepped(surface, _rgb_step(RESOLVE["panel"], RESOLVE["window"]))
     return _blend(surface, "#FFFFFF", _surface_steps(surface)[0])
@@ -939,6 +949,32 @@ _THEME_PALETTES = {"Resolve": {}}
 for _name, _accent in RESOLVE_VARIANTS.items():
     _THEME_PALETTES["Resolve"][_name] = _resolve_variant(_accent)
     _PALETTES.setdefault(_name, _THEME_PALETTES["Resolve"][_name])
+
+
+def _modern_palette(accent, window, panel):
+    """Soft graphite steps shared by native widgets and embedded pages."""
+    ink = "#111216" if _is_light(panel) else "#FFFFFF"
+    label = ensure_contrast("#555C67" if _is_light(panel) else "#B5B6BF", panel)
+    text = ensure_contrast("#202125" if _is_light(panel) else "#F3F3F5", panel, 7)
+    raised = _blend(panel, ink, .055)
+    selected = _blend(panel, accent, .30)
+    on_accent = max(("#FFFFFF", "#101014"), key=lambda c: contrast_ratio(c, accent))
+    return {
+        "primary": accent, "on_primary": on_accent,
+        "primary_container": selected, "on_primary_container": ensure_contrast(text, selected),
+        "secondary": label, "on_secondary": panel, "secondary_container": _blend(panel, ink, .10),
+        "surface": window, "on_surface": text,
+        "surface_container": panel, "surface_container_high": raised,
+        "outline": label, "outline_variant": _blend(panel, ink, .105),
+    }
+
+
+_MODERN_WINDOW = "#1B1C20"
+_MODERN_PANEL = "#25262B"
+_THEME_PALETTES["DaVinciModern"] = {"DaVinci": _modern_palette("#E45140", _MODERN_WINDOW, _MODERN_PANEL)}
+for _name, _accent in RESOLVE_VARIANTS.items():
+    _THEME_PALETTES["DaVinciModern"][_name] = _modern_palette(
+        _accent, _blend(_MODERN_WINDOW, _accent, .04), _blend(_MODERN_PANEL, _accent, .045))
 
 
 def _palette(theme, subtheme):
@@ -1121,6 +1157,9 @@ def get_theme_tokens(theme="Default", subtheme=None, custom_accent=None,
     primary = custom_accent or base["primary"]
     surface = custom_bg or base["surface"]
     status = _status_colors(family, surface)
+    if theme == "DaVinciModern":
+        palette = _modern_palette(primary, surface, custom_panel or derive_panel(surface, theme))
+        return _with_selection({**status, **palette}, selection)
 
     # Which way "more contrast" points depends on the background. Blending
     # toward white is right on a near-black surface and gives unreadable
@@ -1223,6 +1262,13 @@ DEFAULT_SHAPE = {
 
 SHAPE_BY_THEME = {
     "default": DEFAULT_SHAPE,
+    "davinci_modern": {
+        "r_xs": "4px", "r_sm": "6px", "r_md": "8px", "r_lg": "9px",
+        "r_xl": "8px", "r_2xl": "14px", "r_pill": "12px", "r_round": "14px",
+        "bw_accent": "3px",
+        "font": '"Segoe UI", "SF Pro Text", "Open Sans", "Helvetica Neue", Arial, sans-serif',
+        "font_size": "10.5pt",
+    },
     # Square everything, one heavy outline weight throughout: every edge
     # is drawn at the same thickness.
     "retro": {
@@ -2659,6 +2705,36 @@ QFrame#navSeparator {{
 # gradient backdrop's (so they win by source order). A family missing here
 # gets the template alone - which is all a web-first theme needs, since the
 # only Qt left is the window frame, the busy overlay and the tray.
+def _davinci_modern_rules(tokens, shape):
+    panel = tokens["surface_container"]
+    edge = tokens["outline_variant"]
+    fill = tokens["primary"]
+    fg = "#FFFFFF" if fill.upper() == "#E45140" else tokens["on_primary"]
+    action = ensure_contrast(fill, fg)
+    return f"""
+QPushButton:hover:enabled {{
+    color: {tokens['on_surface']};
+    border-color: {_blend(panel, tokens['on_surface'], .24)};
+}}
+QPushButton#accentButton:enabled {{
+    background-color: {action};
+    color: {fg};
+    font-weight: 600;
+}}
+QPushButton#accentButton:hover:enabled {{
+    background-color: {ensure_contrast(_blend(action, tokens['on_surface'], .08), fg)};
+}}
+QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QTextEdit, QPlainTextEdit {{
+    border: 1px solid {edge};
+    border-radius: {shape['r_lg']};
+}}
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QTextEdit:focus, QPlainTextEdit:focus {{
+    border-color: {ensure_contrast(fill, panel)};
+}}
+"""
+
+
 QT_EXTRA_RULES = {
+    "davinci_modern": _davinci_modern_rules,
     "resolve": _resolve_extra_rules,
 }

@@ -102,6 +102,16 @@ class DualViewTests(unittest.TestCase):
         self.app.processEvents()
         self.assertGreater(self.win._panes_holder.width(), room() - 80)
 
+    def test_interactive_result_keeps_chat_and_does_not_save_a_split_preference(self):
+        win = self.win
+        win._current_tool_id = "manual_chat"
+        saved = self.settings.get("split_tool")
+        win.show_with_chat("beta")
+        self.assertEqual(self.sides(), ("manual_chat", "beta"))
+        self.assertTrue(win.side_pane.isVisible())
+        self.assertEqual(self.settings.get("split_tool"), saved)
+        self.assertFalse(self.settings.get("split_view", False))
+
     def test_toggle_shows_a_second_tool_and_remembers_it(self):
         self.toggle()
         self.assertEqual(self.sides(), ("alpha", "beta"))

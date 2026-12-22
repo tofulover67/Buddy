@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-BYOK chat transport for the Manual Chat page. Many providers, one interface.
+Chat transport for Ask Buddy, Buddy Edit and subtitle translation.
 
 Deliberately stdlib-only (urllib, not requests / google-generativeai).
 Buddy's only dependency today is PySide6, and a chat page is a poor reason
-to make an editor install an SDK stack. Both providers are plain JSON over
-HTTPS; the whole surface we need is ~100 lines per provider.
+to make an editor install an SDK stack. Codex uses its app server over
+stdio (codex.py). The other providers use HTTPS or a local server.
 
 This module is TRANSPORT ONLY - it knows nothing about the manual, the
 system prompt, or what the tools do. agent.py owns all of that.
@@ -62,6 +62,7 @@ import uuid
 from dataclasses import dataclass, field
 
 from core import safe_http
+from .harness import CLIENT_TOOLS, INVALID, NATIVE, LLMCancelled, LLMError, ToolSet, arguments, decode_json
 
 GEMINI_ENDPOINT = (
     "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -82,6 +83,7 @@ DEFAULT_TIMEOUT = 90
 # it HTTP 403, "error code: 1010", whatever the key.
 USER_AGENT = {"User-Agent": "Buddy"}
 
+PROVIDER_CODEX = "codex"
 PROVIDER_GEMINI = "gemini"
 PROVIDER_OPENAI = "openai"          # any OpenAI-compatible endpoint ("Custom")
 PROVIDER_OLLAMA = "ollama"
@@ -309,17 +311,6 @@ def _list_azure_deployments(base_url: str, api_key: str, timeout: int) -> list[s
     return sorted({m.get("id", "") for m in (items or []) if isinstance(m, dict) and m.get("id")})
 
 
-class LLMError(RuntimeError):
-    """Anything that stopped us getting an answer. The message is shown to
-    the user verbatim, so it names the provider and stays readable."""
-
-    code = 0        # the HTTP status, when that's what it was
-
-
-class LLMCancelled(LLMError):
-    """The caller's `cancelled` said stop while an answer was streaming."""
-
-
 @dataclass
 class ToolCall:
     id: str
@@ -396,9 +387,40 @@ def without_thinking(text: str, partial: bool = False) -> str:
     return answer.lstrip() if len(answer) != len(text) else answer
 
 
-def _answer_only(reply: "Reply") -> "Reply":
-    reply.content = without_thinking(reply.content)
-    return reply
+def _block_type(block):
+    if not isinstance(block, dict):
+        raise LLMError(INVALID)
+    kind = block.get("type")
+    if kind not in ("text", "thinking", "redacted_thinking", "tool_use"):
+        raise LLMError(NATIVE)
+    if kind == "tool_use":
+        caller = block.get("caller")
+        if caller is not None and (not isinstance(caller, dict) or caller.get("type") != "direct"):
+            raise LLMError(NATIVE)
+        if not isinstance(block.get("input"), dict):
+            raise LLMError(INVALID)
+    return kind
+
+
+def _check_message(message):
+    if not isinstance(message, dict):
+        raise LLMError(INVALID)
+    if message.get("content") is not None and not isinstance(message["content"], str):
+        raise LLMError(NATIVE)
+    if any(message.get(k) for k in ("function_call", "web_search", "server_tool_use",
+                                    "code_execution", "mcp_call", "computer_call")):
+        raise LLMError(NATIVE)
+    if message.get("tool_calls") is not None and not isinstance(message["tool_calls"], list):
+        raise LLMError(INVALID)
+
+
+def _function(call):
+    if not isinstance(call, dict) or call.get("type", "function") != "function" or call.get("namespace"):
+        raise LLMError(NATIVE)
+    fn = call.get("function")
+    if not isinstance(fn, dict) or set(fn) - {"name", "arguments"}:
+        raise LLMError(INVALID)
+    return fn
 
 
 def _post(url: str, payload: dict, headers: dict, label: str, timeout: int) -> dict:
@@ -406,12 +428,12 @@ def _post(url: str, payload: dict, headers: dict, label: str, timeout: int) -> d
     req = urllib.request.Request(url, data=body, headers={**USER_AGENT, **headers}, method="POST")
     try:
         with safe_http.urlopen(req, timeout=timeout) as resp:
-            return json.load(resp)
+            return decode_json(resp.read())
     except urllib.error.HTTPError as e:
         raise _http_error(e, label)
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         raise LLMError(f"{label}: could not reach the API ({e})")
-    except ValueError:
+    except (ValueError, RecursionError):
         raise LLMError(f"{label}: the API returned a response that wasn't JSON")
 
 
@@ -433,12 +455,12 @@ def _stream(url: str, payload: dict, headers: dict, label: str, timeout: int, ca
                 data = line[5:].strip()
                 if data == "[DONE]":
                     return
+                if not data.startswith("{"):
+                    continue                    # non-JSON keep-alive
                 try:
-                    event = json.loads(data)
-                except ValueError:
-                    continue                    # a keep-alive, or half a line from a broken proxy
-                if isinstance(event, dict):
-                    yield event
+                    yield decode_json(data)
+                except (ValueError, RecursionError):
+                    raise LLMError(INVALID) from None
     except urllib.error.HTTPError as e:
         raise _http_error(e, label)
     except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as e:
@@ -482,6 +504,10 @@ class LLMClient:
         # OpenCode's session id (session_for): this client's own unless the
         # page says which conversation it is answering.
         self.session = ""
+        # Optional status events for Buddy Edit. No generated text travels here.
+        self.on_activity = None
+        if self.provider == PROVIDER_CODEX and timeout == DEFAULT_TIMEOUT:
+            self.timeout = 300
         if self.local and timeout == DEFAULT_TIMEOUT:
             self.timeout = LOCAL_TIMEOUT
 
@@ -520,6 +546,8 @@ class LLMClient:
 
     @property
     def label(self) -> str:
+        if self.provider == PROVIDER_CODEX:
+            return "Codex (ChatGPT)"
         return self.endpoint["label"] if self.endpoint else self.provider.title()
 
     def validate(self) -> str:
@@ -531,7 +559,7 @@ class LLMClient:
         if not self.api_key and self.key_required:
             return "No API key set. Add one in Settings to use the chat."
         # llama.cpp answers with whatever model it was started with.
-        if not self.model and self.provider != PROVIDER_LLAMACPP:
+        if not self.model and self.provider not in (PROVIDER_LLAMACPP, PROVIDER_CODEX):
             return ("No deployment set. Enter your Azure deployment name in Settings."
                     if self.provider == PROVIDER_AZURE else "No model set. Choose a model in Settings.")
         if self.provider in (PROVIDER_OPENAI, PROVIDER_AZURE) and not self.base_url:
@@ -571,7 +599,7 @@ class LLMClient:
     def list_problem(self) -> str:
         """Why the model list can't be asked for yet - no key, no address -
         or "". Nothing is sent to find out."""
-        if self.provider in (PROVIDER_OPENCODE, PROVIDER_OPENCODE_GO):
+        if self.provider in (PROVIDER_OPENCODE, PROVIDER_OPENCODE_GO, PROVIDER_CODEX):
             return ""                   # its list is public
         if self.key_required and not self.api_key:
             return "Add the API key to list the models."
@@ -588,6 +616,9 @@ class LLMClient:
         problem = self.list_problem()
         if problem:
             raise LLMError(problem)
+        if self.provider == PROVIDER_CODEX:
+            from . import codex
+            return codex.list_models(timeout)
         if self.provider == PROVIDER_GEMINI:
             return _list_gemini_models(self.api_key, timeout)
         if self.provider == PROVIDER_ANTHROPIC:
@@ -601,13 +632,29 @@ class LLMClient:
         return list_openai_models(self.base_url, self.api_key, timeout)
 
     def chat(self, system: str, messages: list[dict], tools: list[dict] | None = None,
-             on_text=None, cancelled=None) -> Reply:
+             on_text=None, cancelled=None, *, dispatch=None, budget=0) -> Reply:
         """One request. on_text(piece) is given the answer's prose as it
         arrives (streaming); without it the reply comes whole. cancelled()
         true while streaming stops it with LLMCancelled."""
         problem = self.validate()
         if problem:
             raise LLMError(problem)
+        offered = ToolSet(tools, CLIENT_TOOLS)
+
+        def checked_dispatch(call):
+            offered.check(call)
+            return dispatch(call)
+
+        def finish(reply):
+            for call in reply.tool_calls:
+                offered.check(call)
+            reply.content = without_thinking(reply.content)
+            return reply
+
+        if self.provider == PROVIDER_CODEX:
+            from . import codex
+            callback = checked_dispatch if dispatch is not None else None
+            return finish(codex.chat(self, system, messages, tools, on_text, cancelled, callback, budget))
         if self.provider == PROVIDER_GEMINI:
             send = self._chat_gemini
         elif self.provider == PROVIDER_ANTHROPIC:
@@ -616,7 +663,7 @@ class LLMClient:
             send = self._chat_openai        # every OpenAI-shaped provider
         where = (self.provider, self.base_url, self.model)
         if on_text is None or where in _NO_STREAM:
-            return _answer_only(send(system, messages, tools))
+            return finish(send(system, messages, tools))
         said = []
         shown = ""              # what on_text has been given of this request's answer
 
@@ -633,7 +680,7 @@ class LLMClient:
                 on_text(answer[len(shown):])
                 shown = answer
         try:
-            return _answer_only(send(system, messages, tools, on_text=heard, cancelled=cancelled))
+            return finish(send(system, messages, tools, on_text=heard, cancelled=cancelled))
         except LLMCancelled:
             raise
         except LLMError as e:
@@ -641,7 +688,7 @@ class LLMClient:
             if said or e.code not in NO_STREAM_CODES:
                 raise
         _NO_STREAM.add(where)
-        return _answer_only(send(system, messages, tools))
+        return finish(send(system, messages, tools))
 
     # ------------------------------------------------------------- gemini
 
@@ -702,7 +749,12 @@ class LLMClient:
             blocked = (data.get("promptFeedback") or {}).get("blockReason") or blocked
             for candidate in (data.get("candidates") or [])[:1]:
                 seen = True
+                if candidate.get("groundingMetadata") or candidate.get("urlContextMetadata"):
+                    raise LLMError(NATIVE)
                 for part in (candidate.get("content") or {}).get("parts") or []:
+                    if any(key in part for key in ("executableCode", "codeExecutionResult",
+                                                   "functionResponse", "toolCall", "toolResponse")):
+                        raise LLMError(NATIVE)
                     if part.get("thought"):
                         continue                # the model's working, not its answer
                     if part.get("text"):
@@ -710,12 +762,14 @@ class LLMClient:
                         if on_text is not None:
                             on_text(part["text"])
                     fc = part.get("functionCall")
-                    if fc:
+                    if fc is not None:
+                        if not isinstance(fc, dict) or set(fc) - {"id", "name", "args"}:
+                            raise LLMError(INVALID)
                         reply.tool_calls.append(
                             ToolCall(
                                 id=f"{fc.get('name','tool')}-{len(reply.tool_calls)}",
                                 name=fc.get("name", ""),
-                                arguments=fc.get("args") or {},
+                                arguments=fc.get("args", {}),
                                 signature=part.get("thoughtSignature") or "",
                             )
                         )
@@ -846,7 +900,7 @@ class LLMClient:
 
         reply = Reply()
         for block in blocks:
-            kind = block.get("type")
+            kind = _block_type(block)
             if kind == "text":
                 reply.content += block.get("text") or ""
             elif kind == "tool_use":
@@ -854,7 +908,7 @@ class LLMClient:
                     ToolCall(
                         id=block.get("id", ""),
                         name=block.get("name", ""),
-                        arguments=block.get("input") or {},
+                        arguments=block["input"],
                     )
                 )
         return reply
@@ -872,10 +926,13 @@ class LLMClient:
                 raise LLMError(f"Claude: {(event.get('error') or {}).get('message') or 'the answer stopped.'}")
             if kind == "content_block_start":
                 block = event.get("content_block") or {}
-                if block.get("type") == "tool_use":
-                    calls[event.get("index")] = [
+                if _block_type(block) == "tool_use":
+                    index = event.get("index")
+                    if type(index) is not int or index < 0 or index in calls:
+                        raise LLMError(INVALID)
+                    calls[index] = [
                         ToolCall(id=block.get("id", ""), name=block.get("name", ""),
-                                 arguments=block.get("input") or {}), ""]
+                                 arguments=block["input"]), ""]
                 elif block.get("type") == "text" and block.get("text"):
                     reply.content += block["text"]
                     on_text(block["text"])
@@ -884,18 +941,19 @@ class LLMClient:
                 if delta.get("type") == "text_delta" and delta.get("text"):
                     reply.content += delta["text"]
                     on_text(delta["text"])
-                elif delta.get("type") == "input_json_delta" and event.get("index") in calls:
-                    calls[event.get("index")][1] += delta.get("partial_json") or ""
+                elif delta.get("type") == "input_json_delta":
+                    index, fragment = event.get("index"), delta.get("partial_json")
+                    if type(index) is not int or index not in calls or not isinstance(fragment, str):
+                        raise LLMError(INVALID)
+                    if calls[index][0].arguments:
+                        raise LLMError(INVALID)
+                    calls[index][1] += fragment
             elif kind == "message_delta":
                 stop = (event.get("delta") or {}).get("stop_reason") or stop
-        for index in sorted(calls, key=lambda i: i if isinstance(i, int) else 0):
+        for index in sorted(calls):
             call, raw = calls[index]
             if raw:
-                try:
-                    parsed = json.loads(raw)
-                    call.arguments = parsed if isinstance(parsed, dict) else {}
-                except ValueError:
-                    call.arguments = {}
+                call.arguments = arguments(raw)
             reply.tool_calls.append(call)
         if not reply.content and not reply.tool_calls:
             raise LLMError(f"Claude returned no answer{f' ({stop})' if stop else ''}.")
@@ -959,20 +1017,14 @@ class LLMClient:
             if not choices:
                 raise LLMError("The API returned no answer.")
             message = choices[0].get("message") or {}
+        _check_message(message)
         content = message.get("content") or ""
         reply = Reply(content=content if isinstance(content, str) else "")
         for call in message.get("tool_calls") or []:
-            fn = call.get("function") or {}
-            raw = fn.get("arguments") or "{}"
-            try:
-                args = json.loads(raw)
-            except ValueError:
-                # Some OpenAI-compatible servers emit malformed argument
-                # JSON; treat it as no arguments rather than failing the turn.
-                args = {}
+            fn = _function(call)
             reply.tool_calls.append(
                 ToolCall(id=call.get("id", ""), name=fn.get("name", ""),
-                         arguments=args if isinstance(args, dict) else {})
+                         arguments=arguments(fn.get("arguments")))
             )
         return reply
 
@@ -990,6 +1042,7 @@ class LLMClient:
             for choice in (event.get("choices") or [])[:1]:
                 seen = True
                 delta = choice.get("delta") or {}
+                _check_message(delta)
                 piece = delta.get("content")
                 if isinstance(piece, str) and piece:
                     content += piece
@@ -1007,11 +1060,19 @@ class LLMClient:
                 if isinstance(thought, str) and content.strip():
                     afterthought += len(thought)
                 for part in delta.get("tool_calls") or []:
-                    call = calls.setdefault(part.get("index", 0), {"id": "", "function": {"name": "", "arguments": ""}})
-                    fn = part.get("function") or {}
-                    call["id"] = part.get("id") or call["id"]
-                    call["function"]["name"] = fn.get("name") or call["function"]["name"]
-                    call["function"]["arguments"] += fn.get("arguments") or ""
+                    fn = _function(part)
+                    index = part.get("index", 0)
+                    if type(index) is not int or index < 0 or not isinstance(fn.get("arguments", ""), str):
+                        raise LLMError(INVALID)
+                    call = calls.setdefault(index, {"id": "", "function": {"name": "", "arguments": ""}})
+                    for obj, field, value in ((call, "id", part.get("id")), (call["function"], "name", fn.get("name"))):
+                        if value is not None and not isinstance(value, str):
+                            raise LLMError(INVALID)
+                        if value:
+                            if obj[field] and obj[field] != value:
+                                raise LLMError(INVALID)
+                            obj[field] = value
+                    call["function"]["arguments"] += fn.get("arguments", "")
             if afterthought > AFTERTHOUGHT_CHARS and not calls:
                 events.close()
                 break

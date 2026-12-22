@@ -37,6 +37,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog
 
 from core import secrets_store
+from core.safe_http import RequestStop
 from core import settings_form as sf
 from core.recycle import to_recycle_bin
 from core.settings_dialog import refresh_open
@@ -69,7 +70,7 @@ from .config import (
     provider_spec,
     rebuild_target,
 )
-from .llm import AZURE_API_VERSION, PROVIDER_AZURE, PROVIDER_GEMINI, PROVIDER_OLLAMA, LLMError
+from .llm import AZURE_API_VERSION, PROVIDER_AZURE, PROVIDER_CODEX, PROVIDER_GEMINI, PROVIDER_OLLAMA, LLMError
 from .retrieval import check_embedder
 
 # How long a model list is trusted: the fields are redrawn on every change,
@@ -90,10 +91,12 @@ class _LLMJob(QThread):
     def __init__(self, kind, work):
         super().__init__()
         self.kind, self.work = kind, work
+        self.request_stop = RequestStop()
 
     def run(self):
         try:
-            result = self.work()
+            with self.request_stop.watching():
+                result = self.work()
         except LLMError as exc:
             result = exc
         except Exception as exc:  # noqa: BLE001 - shown to the user
@@ -121,10 +124,12 @@ class _ListModelsJob(QThread):
     def __init__(self, key, work):
         super().__init__()
         self.key, self.work = key, work
+        self.request_stop = RequestStop()
 
     def run(self):
         try:
-            models, error = self.work()
+            with self.request_stop.watching():
+                models, error = self.work()
         except Exception as exc:  # noqa: BLE001 - shown under the field
             models, error = [], f"{type(exc).__name__}: {exc}"
         self.done.emit(self.key, models, error)
@@ -283,8 +288,9 @@ class ChatSettingsMixin:
     def _start_job(self, kind, work, ui):
         if getattr(self, "_llm_job", None) is not None:
             return ui.status("Still waiting for the last answer…", "")
+        self._job_provider = self.settings.get("provider", PROVIDER_GEMINI)
         self._job_ui = ui
-        self._llm_job = _LLMJob(kind, work)
+        self._llm_job = _outliving(_LLMJob(kind, work))
         self._llm_job.done.connect(self._llm_job_done)
         self._llm_job.finished.connect(self._llm_job_finished)
         self._llm_job.start()
@@ -301,6 +307,11 @@ class ChatSettingsMixin:
         provider = self.settings.get("provider", PROVIDER_GEMINI)
         ok, message = (False, str(result)) if isinstance(result, LLMError) else result
         tone = "success" if ok else "danger"
+        if kind == "codex_login" and ok:
+            self.__dict__.get("_model_lists", {}).pop((PROVIDER_CODEX, "", "", ""), None)
+        if self._job_provider != provider:
+            refresh_open(self.tool_id)
+            return
         self._test_result = (provider, message, tone)
         if ui is not None:
             try:
@@ -321,6 +332,8 @@ class ChatSettingsMixin:
         test = test if test and test[0] == provider else None
         busy = getattr(self, "_llm_job", None) is not None
         buttons = [("Testing…" if busy else "Test connection", "test_connection")]
+        if provider == PROVIDER_CODEX and not busy:
+            buttons.insert(0, ("Sign in with ChatGPT", "codex_login"))
         history, steps = history_limit(self.settings), max_steps_limit(self.settings)
         return [
             sf.heading("AI provider"),
@@ -338,7 +351,7 @@ class ChatSettingsMixin:
                     placeholder="Paste your API key", password=True, live=True) if spec["api_key_key"] else None,
             sf.text("api_version", "API version", self.settings.get(spec["api_version_key"], ""),
                     placeholder=AZURE_API_VERSION) if spec.get("api_version_key") else None,
-            sf.hint("", html=spec["note"]),   # Buddy's own text, with links
+            sf.hint(spec["note"]) if provider == PROVIDER_CODEX else sf.hint("", html=spec["note"]),   # Buddy's own text, with links
             sf.buttons(*buttons),
             sf.hint(test[1], tone=test[2]) if test else None,
             sf.slider("history_turns", "Conversation memory", history, 0, MAX_HISTORY_TURNS, DEFAULT_HISTORY_TURNS,
@@ -708,6 +721,12 @@ class ChatSettingsMixin:
         ]
 
     def on_setting(self, key, value, ui):
+        if key in ("api_key", "embed_api_key"):
+            try:
+                value = secrets_store.lock(str(value or "").strip())
+            except OSError:
+                ui.status("Couldn't protect the API key. The saved key hasn't changed.", "danger")
+                return
         if key == "instructions":
             try:
                 write_instructions(str(value or ""), self.ask_folder)
@@ -720,7 +739,7 @@ class ChatSettingsMixin:
             value = str(value or "").strip()
             if key == "embed_backend" and value not in dict(emb.BACKENDS):
                 return
-            self._save(key, secrets_store.lock(value) if key == "embed_api_key" else value)
+            self._save(key, value)
             self._embed_result = None
             self._reload_manual()           # the next question searches with it
             return
@@ -733,7 +752,7 @@ class ChatSettingsMixin:
         elif key == "model":
             self._save(spec["model_key"], str(value or "").strip())
         elif key == "api_key" and spec["api_key_key"]:
-            self._save(spec["api_key_key"], secrets_store.lock(str(value or "").strip()))
+            self._save(spec["api_key_key"], value)
         elif key == "base_url" and spec["base_url_key"]:
             self._save(spec["base_url_key"], str(value or "").strip())
         elif key == "api_version" and spec.get("api_version_key"):
@@ -763,7 +782,11 @@ class ChatSettingsMixin:
         refresh_open(self.tool_id)
 
     def on_settings_action(self, action, ui):
-        if action == "test_connection":
+        if action == "codex_login" and self.settings.get("provider") == PROVIDER_CODEX:
+            from .codex import sign_in
+            ui.status("Sign in with ChatGPT", "")
+            self._start_job("codex_login", sign_in, ui)
+        elif action == "test_connection":
             client = llm_client_from_settings(self.settings)
             ui.status(f"Asking {client.label}…", "")
             self._start_job("test", client.test, ui)

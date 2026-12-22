@@ -55,6 +55,7 @@ from PySide6.QtCore import QBuffer, QEventLoop, QIODevice, QStandardPaths, QThre
 from PySide6.QtWidgets import QApplication, QFileDialog
 
 from core.atomic_io import CorruptFileError
+from core.safe_http import RequestStop
 from core.i18n import tr, tr_filter
 from core.message_dialog import confirm
 from core.resolve_bridge import ResolveConnectionError
@@ -93,6 +94,7 @@ from .llm import session_for
 from .retrieval import TIER_HYBRID, TIER_NONE, ManualRetriever
 from .resolve_ext import project_checkup, resolve_info
 from .settings_panel import ChatSettingsMixin
+from .workspace import WorkspaceMixin
 
 PICTURE_FILTER = "Pictures (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.tif *.tiff);;All files (*)"
 PICTURE_ENDINGS = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff")
@@ -123,11 +125,12 @@ class _AgentWorker(QThread):
         self._images, self._stream = images, stream
         self._summary, self.fold = summary, fold
         self._stop = False
+        self._request = RequestStop()
 
     def stop(self):
-        """Stop when it next can (agent.ask's `cancelled`). Only a flag: the
-        thread is never killed, it's let go of."""
+        """Interrupt the active provider request and prevent another step."""
         self._stop = True
+        self._request.cancel()
 
     def run(self):
         """Always emits exactly once. ask() is written not to raise, but if
@@ -135,11 +138,12 @@ class _AgentWorker(QThread):
         "thinking" with no way back - so the failure becomes a visible
         answer instead."""
         try:
-            result = self._agent.ask(
-                self._question, self._history, progress=self.progress.emit, images=self._images,
-                on_text=self.delta.emit if self._stream else None, cancelled=lambda: self._stop,
-                summary=self._summary, fold=self.fold,
-            )
+            with self._request.watching():
+                result = self._agent.ask(
+                    self._question, self._history, progress=self.progress.emit, images=self._images,
+                    on_text=self.delta.emit if self._stream else None, cancelled=lambda: self._stop,
+                    summary=self._summary, fold=self.fold,
+                )
         except Exception as e:  # noqa: BLE001 - surfaced in the transcript
             result = AgentResult(error=f"Unexpected failure: {e!r}")
         self.done.emit(result)
@@ -159,7 +163,7 @@ class _CheckupWorker(QThread):
             self.done.emit({"error": str(exc)})
 
 
-class ManualChatPage(ChatSettingsMixin, WebToolPage):
+class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
     tool_id = "manual_chat"
     display_name = "Ask Buddy"
     category = "Ask"
@@ -169,7 +173,12 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
 
     def build_state(self):
         self.settings = self.host.tool_settings(self.tool_id, dict(DEFAULTS))
-        migrate_legacy_settings(self.settings)
+        self._key_warning = ""
+        try:
+            migrate_legacy_settings(self.settings)
+        except OSError:
+            self._key_warning = "Couldn't protect existing API keys. Keep your settings private and restart Buddy to retry."
+        self._init_workspace()
         self._read_declined = None            # the address whose project-reading question was answered no
         self._retriever = None
         self._manual_thread = None          # loading the manual (on_shown), or None
@@ -222,6 +231,7 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
         return "Checking the project" if self._checkup_worker is not None else None
 
     def web_ready(self):
+        self._workspace_ready()
         self._push_pictures()
         self._push_transcript()
         self._push_controls()
@@ -326,6 +336,10 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
         return note
 
     def on_app_quitting(self):
+        self._clear_jobs()
+        for card in self._edit_cards.values():
+            if card.build:
+                card.on_stop()
         # Buddy's own llama.cpp, if semantic search started it.
         local_llama.stop_all()
         # Settings' check of the search model (a second or so) and its ask
@@ -340,6 +354,8 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
                 continue
             if isinstance(getattr(job, "cancel", None), bool):
                 job.cancel = True           # _EmbedJob: stops between files
+            if getattr(job, 'request_stop', None) is not None:
+                job.request_stop.cancel()
             if isinstance(job, _AgentWorker):
                 job.stop()                  # a question on its way: no need to hear the answer out
             job.wait(10000)
@@ -372,6 +388,9 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
             registry=getattr(self.host, "registry", None),
             allow_writes=allow_writes,
             max_steps=max_steps_limit(self.settings),
+            long_tasks=self.settings.get("long_tasks") is True,
+            operations=self._job_catalog(),
+            previous_edits={kind: card.source_draft for kind, card in self._edit_cards.items() if card.draft},
             # From the file each time, like the consent above: an edit in
             # Settings or a text editor applies to the next question.
             instructions=instructions_for_prompt(self.ask_folder),
@@ -473,7 +492,7 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
         self.emit("controls", {
             "sending": self._sending,
             # Only a question to the model can be stopped; a check-up is over in a moment.
-            "can_stop": self._sending and self._worker is not None,
+            "can_stop": self._sending and not self._editing and self._worker is not None,
             # The last question and its answer, by block: where Edit and Regenerate go.
             "redo": {"q": turn[0], "a": turn[1]} if turn else None,
             "turns": chats.turns,
@@ -494,6 +513,8 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
         note = self._status_text()
         if self._chat_store_error:
             note = f"{note}  {self._chat_store_error}".strip()
+        if self._key_warning:
+            note += "  " + self._key_warning
         self.emit("status", {"text": note})
 
     def _toast(self, text):
@@ -652,8 +673,8 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
         # do rather than what a model guesses it can do.
         if is_help(question):
             self._append(YOU, question, raw=True)
-            self._append(BUDDY, help_text(bool(self.settings.get("allow_project_writes", False))),
-                         copyable=True)
+            enabled = bool(self.settings.get("allow_project_writes", False))
+            self._append(BUDDY, help_text(enabled) + self._job_help(enabled), copyable=True)
             self._push_controls()
             return
 
@@ -664,7 +685,8 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
             images = [p.for_model() for p in sent]
         else:
             previews, views, images = self._pictures_again(replaced)
-        self._ask(question, images, previews, views, focus=bool((payload or {}).get("focus")))
+        self._ask(question, images, previews, views, focus=bool((payload or {}).get("focus")),
+                  share_names=(payload or {}).get("share_names") is True)
 
     def on_regenerate(self, _payload=None):
         """The last question, asked again: its answer comes off the
@@ -692,6 +714,7 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
         question = self.chats.drop_last_turn()
         if question is None:
             return None
+        self._clear_edits()
         self._hide_proposal()
         self.chats.current.offer = None
         self._push_offer()
@@ -719,12 +742,14 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
             images.append({"mime": pictures.MIME, "data": base64.b64encode(data).decode("ascii")})
         return previews, views, images
 
-    def _ask(self, question, images, previews, views, focus=False):
+    def _ask(self, question, images, previews, views, focus=False, share_names=False):
         """Put the question in the conversation and start the worker on it."""
         if self._retriever is None:
             self._load_manual_now()
         self._ask_to_read_project()
 
+        if self._jobs:
+            self._clear_jobs()
         self._pending_question = question
         self._pending_pictures = len(previews)
         self._append(YOU, question, images=previews, raw=True, views=views, asked=True)
@@ -734,7 +759,11 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
         self._set_sending(True)
 
         chat = self.chats.current
-        self._worker = _AgentWorker(self._build_agent(prefetch_focus=focus), question,
+        agent = self._build_agent(prefetch_focus=focus)
+        if getattr(agent, "editor", None) and agent.allow_reads:
+            agent.editor.share_names = share_names
+            agent.editor.focus = self._fusion_focus
+        self._worker = _AgentWorker(agent, question,
                                     self.chats.history_for_model(), images=images or None,
                                     stream=bool(self.settings.get("stream_answers", True)),
                                     summary=chat.summary, fold=self.chats.to_fold())
@@ -783,7 +812,7 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
         as stopped - and out of what the model is re-sent, where half an
         answer would read as a whole one."""
         worker = self._worker
-        if worker is None or not self._sending:
+        if self._editing or worker is None or not self._sending:
             return
         worker.stop()
         self._worker = None
@@ -827,7 +856,7 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
             self._wait_timer.start()
         else:
             self._wait_timer.stop()
-        self._thinking = "Thinking…" if sending else ""
+        self._thinking = ("Reviewing edit…" if self._editing else "Thinking…") if sending else ""
         self.emit("thinking", {"on": sending, "message": self._thinking})
         self._push_controls()
         if not sending:
@@ -883,6 +912,8 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
         self._push_controls()
         self._push_suggestions()
 
+        self._show_edits(result.edits)
+        self._show_jobs(result.jobs)
         if result.proposed_action is not None:
             # Consent may have been revoked while this answer was in flight.
             if bool(self.settings.get("allow_project_writes", False)):
@@ -920,14 +951,19 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
         tool_id = (payload or {}).get("tool_id")
         if not tool_id:
             return
-        offer = self.chats.current.offer or {}
+        if tool_id in ("pets", "achievements"):
+            self.host.open_settings(tool_id)
+            return
+        # Older saved offers may still contain a model-supplied web destination.
+        offer = {} if tool_id == "web" else (self.chats.current.offer or {})
+        show = getattr(self.host, "show_with_chat", self.host.switch_tool)
         handoff = offer.get("handoff") if offer.get("tool_id") == tool_id else None
         if handoff:
             # More than words: the shell hands it to the tool (ToolPage.handoff).
-            if not self.host.switch_tool(tool_id, payload=handoff):
+            if not show(tool_id, payload=handoff):
                 self._toast("The tool is open, but it couldn't take what Ask Buddy handed over.")
             return
-        self.host.switch_tool(tool_id)
+        show(tool_id)
         text = offer.get("prefill") if offer.get("tool_id") == tool_id else ""
         page = (getattr(self.host, "pages", None) or {}).get(tool_id)
         if text and page is not None and not getattr(page, "is_placeholder", False):
@@ -978,6 +1014,7 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
         swapped out would be a good way to apply something to the wrong
         project state."""
         self._pending_question = ""
+        self._clear_edits()
         self._hide_proposal()
         self._forget_applied()
         self._push_offer()
@@ -1002,6 +1039,7 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
         believes they have closed."""
         if self._sending:
             return
+        self._clear_edits()
         self._hide_proposal()
         if self.chats.new_chat():
             self._switched()
@@ -1248,6 +1286,7 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
         self._hide_proposal()
 
     def _on_writes_revoked(self):
+        self._clear_edits()
         # A card already on screen was proposed under the consent just
         # withdrawn, so it goes too (Apply also re-checks the setting).
         self._forget_applied()              # a revert is a change to the project too
@@ -1259,7 +1298,7 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
             )
 
     def on_apply_proposal(self, _payload):
-        """Run the proposal. The ONLY place in this page that writes.
+        """Apply the current propose_action card. Other jobs have their own checks.
 
         Runs on the GUI thread: these are short calls, and the worker
         thread must never touch Resolve on this page's behalf (see
@@ -1267,7 +1306,7 @@ class ManualChatPage(ChatSettingsMixin, WebToolPage):
         cannot apply the same change twice.
         """
         proposal = self._proposal
-        if proposal is None or self._proposal_state != "ready":
+        if self._editing or proposal is None or self._proposal_state != "ready":
             return
         # Consent is re-read here, not trusted from when the card appeared:
         # revoking it must stop a change that is already on screen.

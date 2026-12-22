@@ -11,9 +11,8 @@ Left out, on purpose:
     file could use those sessions - and Buddy Network's identity and keys
     (Account > Move to another PC moves them, password-locked)
   - caches, logs, this PC's models folders, half-written files
-API keys stay as settings keep them (core/secrets_store.py): on Windows
-locked to this Windows account, so on another PC they're typed in again;
-on a Mac as typed (there's no DPAPI), so a backup is to be kept private.
+API keys stay protected by DPAPI or the Mac login Keychain. An older
+backup's plain keys are protected before staging a restore.
 
 No Qt. A restore can't overwrite files the running Buddy holds in memory
 (it would save over them), so stage_restore() unpacks the backup into
@@ -35,7 +34,7 @@ import zipfile
 from pathlib import Path
 from typing import Callable
 
-from core import tool_dirs
+from core import secrets_store, tool_dirs
 
 MANIFEST = "buddy-backup.json"
 FORMAT = 1
@@ -160,6 +159,21 @@ def _recovered(path: Path) -> Path | None:
     return bak if not path.exists() and bak.is_file() else None
 
 
+def _chat_settings(name):
+    return secrets_store.available and name.casefold() in (
+        ".manual_chat/settings.json", ".buddy/tools/manual_chat/settings.json")
+
+
+def _protected_chat(data):
+    try:
+        values = json.loads(data)
+    except ValueError as exc:
+        raise BackupError("Couldn't read Ask Buddy settings.") from exc
+    if not isinstance(values, dict):
+        raise BackupError("Couldn't read Ask Buddy settings.")
+    return json.dumps(secrets_store.locked_settings(values)).encode("utf-8")
+
+
 def make(dest: str | Path, tool_ids, version: str = "", progress: Progress | None = None) -> dict:
     """Writes the backup to dest (through dest.part, so a backup is only
     ever whole). Returns its manifest, with "bytes" (the zip's size)."""
@@ -176,11 +190,14 @@ def make(dest: str | Path, tool_ids, version: str = "", progress: Progress | Non
         with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED, compresslevel=6,
                              strict_timestamps=False) as z:    # a file dated before 1980 goes in as 1980
             for path, name in todo:
-                try:
-                    z.write(path, name)
-                    manifest["files"] += 1
-                except (OSError, ValueError):
-                    continue            # gone, held open without sharing, or odd: the rest still go
+                if _chat_settings(name):
+                    z.writestr(name, _protected_chat(path.read_bytes()))
+                else:
+                    try:
+                        z.write(path, name)
+                    except (OSError, ValueError):
+                        continue
+                manifest["files"] += 1
                 done += _size(path)
                 progress(f"Backing up {name}", int(100 * done / total))
             z.writestr(MANIFEST, json.dumps(manifest, indent=1))
@@ -290,11 +307,14 @@ def stage_restore(path: str | Path, tool_ids) -> dict:
                     continue
                 target = staging / "home" / name
                 target.parent.mkdir(parents=True, exist_ok=True)
-                with z.open(info) as src, open(target, "wb") as out:
-                    shutil.copyfileobj(src, out)
+                if _chat_settings(name):
+                    target.write_bytes(_protected_chat(z.read(info)))
+                else:
+                    with z.open(info) as src, open(target, "wb") as out:
+                        shutil.copyfileobj(src, out)
         (staging / MANIFEST).write_text(json.dumps(manifest), encoding="utf-8")
         os.replace(staging, pending)
-    except (OSError, zipfile.BadZipFile) as exc:
+    except (OSError, BackupError, zipfile.BadZipFile) as exc:
         shutil.rmtree(staging, ignore_errors=True)
         raise BackupError(f"Couldn't unpack the backup: {exc}") from exc
     return manifest

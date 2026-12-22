@@ -13,7 +13,8 @@ from pages.manual_chat.agent import ManualAgent
 from pages.manual_chat.llm import LLMCancelled, LLMError, Reply, ToolCall
 
 ASK = [{"role": "user", "content": "How do I add a marker?"}]
-PING = [{"name": "search_manual", "description": "", "parameters": {"type": "object", "properties": {}}}]
+PING = [{"name": "search_manual", "description": "",
+         "parameters": {"type": "object", "properties": {"query": {"type": "string"}}}}]
 
 
 def streamed(events, sent=None):
@@ -285,9 +286,10 @@ class AgentStreamTests(unittest.TestCase):
         self.assertIsNone(summarising["tools"])                          # a plain request, no tools
         self.assertIn("I'm cutting a trailer", summarising["messages"][0]["content"])
         self.assertNotIn("Which codec?", summarising["messages"][0]["content"])     # still in the history proper
-        self.assertIn("They cut a 24 fps trailer.", answering["system"])
-        self.assertEqual([m["content"] for m in answering["messages"]],
-                         ["Which codec?", "ProRes.", "What frame rate again?"])
+        self.assertNotIn("They cut a 24 fps trailer.", answering["system"])
+        self.assertEqual([m["content"] for m in answering["messages"][:-1]], ["Which codec?", "ProRes."])
+        self.assertIn("They cut a 24 fps trailer.", answering["messages"][-1]["content"])
+        self.assertTrue(answering["messages"][-1]["content"].endswith("What frame rate again?"))
 
     def test_a_summary_that_fails_leaves_the_turns_as_they_were(self):
         fake = Scripted(LLMError("LLM: HTTP 500"), Reply("Use 24."))
@@ -296,7 +298,8 @@ class AgentStreamTests(unittest.TestCase):
         self.assertIsNone(result.summary)
         self.assertEqual(result.answer, "Use 24.")
         self.assertEqual(len(fake.calls[1]["messages"]), 3)              # nothing dropped
-        self.assertIn("Earlier: a trailer.", fake.calls[1]["system"])    # the old summary still goes
+        self.assertNotIn("Earlier: a trailer.", fake.calls[1]["system"])
+        self.assertIn("Earlier: a trailer.", fake.calls[1]["messages"][-1]["content"])
 
 
 if __name__ == "__main__":

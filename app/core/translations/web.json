@@ -630,15 +630,15 @@
   "العربية": "المنطقة",
   "Tiếng Việt": "Khu vực"
  },
- "Which country's results a search gives, and the region sites are told you're in. Automatic leaves it to the search engine and the sites.": {
-  "日本語": "検索結果をどの国のものにするか、またサイトに伝える地域です。「自動」では検索エンジンとサイトに任せます。",
-  "Español": "De qué país son los resultados de búsqueda y en qué región les dices a los sitios que estás. Automático lo deja en manos del buscador y de los sitios.",
-  "Deutsch": "Aus welchem Land die Suchergebnisse kommen und welche Region den Websites mitgeteilt wird. Automatisch überlässt es der Suchmaschine und den Websites.",
-  "Français": "De quel pays viennent les résultats de recherche, et la région indiquée aux sites. Automatique laisse le moteur de recherche et les sites décider.",
-  "한국어": "검색 결과를 어느 나라 기준으로 할지, 그리고 사이트에 알릴 지역입니다. 자동은 검색 엔진과 사이트에 맡깁니다.",
-  "中文": "搜索结果来自哪个国家，以及告诉网站你所在的地区。“自动”由搜索引擎和网站决定。",
-  "العربية": "نتائج أي بلد تعرضها عمليات البحث، والمنطقة التي تُبلَّغ بها المواقع. يترك الخيار التلقائي ذلك لمحرك البحث والمواقع.",
-  "Tiếng Việt": "Kết quả tìm kiếm theo quốc gia nào, và khu vực báo cho các trang biết bạn đang ở. Tự động để công cụ tìm kiếm và các trang tự quyết định."
+ "Search from Buddy's address bar or a new tab to use this region. If you search directly on Google while signed in, Google may use your actual location instead.": {
+  "日本語": "この地域を指定して検索するには、Buddy のアドレスバーか新しいタブから検索してください。ログインした状態で Google から直接検索すると、実際の現在地が使われることがあります。",
+  "Español": "Busca desde la barra de direcciones de Buddy o una pestaña nueva para usar esta región. Si buscas directamente en Google con la sesión iniciada, Google puede usar tu ubicación real.",
+  "Deutsch": "Suche über die Adressleiste von Buddy oder einen neuen Tab, um diese Region zu verwenden. Wenn du angemeldet bist und direkt auf Google suchst, kann Google deinen tatsächlichen Standort verwenden.",
+  "Français": "Pour utiliser cette région, lancez la recherche depuis la barre d’adresse de Buddy ou un nouvel onglet. Si vous faites une recherche directement sur Google en étant connecté, Google peut utiliser votre position réelle.",
+  "한국어": "이 지역을 사용하려면 Buddy 주소 표시줄이나 새 탭에서 검색하세요. 로그인한 상태에서 Google에서 직접 검색하면 실제 위치가 사용될 수 있습니다.",
+  "中文": "要使用此地区，请从 Buddy 地址栏或新标签页搜索。登录后直接在 Google 上搜索时，Google 可能会使用您的实际位置。",
+  "العربية": "لاستخدام هذه المنطقة، ابحث من شريط عناوين Buddy أو من علامة تبويب جديدة. إذا بحثت مباشرةً على Google أثناء تسجيل الدخول، فقد يستخدم Google موقعك الفعلي.",
+  "Tiếng Việt": "Để dùng khu vực này, hãy tìm từ thanh địa chỉ của Buddy hoặc một thẻ mới. Nếu bạn tìm trực tiếp trên Google khi đã đăng nhập, Google có thể dùng vị trí thực của bạn."
  },
  "Open web links in": {
   "日本語": "ウェブリンクを開く場所",
@@ -1349,66 +1349,6 @@
   "中文": "已退出登录。重新启动 Buddy 以完成清除网站存储的数据。",
   "العربية": "تم تسجيل الخروج. أعد تشغيل Buddy لإكمال مسح ما خزّنته المواقع.",
   "Tiếng Việt": "Đã đăng xuất. Khởi động lại Buddy để xóa hết dữ liệu các trang đã lưu."
- },
- "YouTube video quality": {
-  "日本語": "YouTubeの画質",
-  "Español": "Calidad de vídeo de YouTube",
-  "Deutsch": "YouTube-Videoqualität",
-  "Français": "Qualité vidéo YouTube",
-  "한국어": "YouTube 동영상 화질",
-  "中文": "YouTube 视频画质",
-  "العربية": "جودة فيديو YouTube",
-  "Tiếng Việt": "Chất lượng video YouTube"
- },
- "Automatic (YouTube decides)": {
-  "日本語": "自動 (YouTubeが決定)",
-  "Español": "Automática (decide YouTube)",
-  "Deutsch": "Automatisch (YouTube entscheidet)",
-  "Français": "Automatique (YouTube décide)",
-  "한국어": "자동 (YouTube가 결정)",
-  "中文": "自动（由 YouTube 决定）",
-  "العربية": "تلقائي (يقرر YouTube)",
-  "Tiếng Việt": "Tự động (YouTube quyết định)"
- },
- "Best available": {
-  "日本語": "利用できる最高画質",
-  "Español": "La mejor disponible",
-  "Deutsch": "Beste verfügbare",
-  "Français": "La meilleure disponible",
-  "한국어": "가능한 최고 화질",
-  "中文": "最佳可用",
-  "العربية": "أفضل جودة متاحة",
-  "Tiếng Việt": "Tốt nhất hiện có"
- },
- "2160p (4K)": {
-  "日本語": "2160p (4K)",
-  "Español": "2160p (4K)",
-  "Deutsch": "2160p (4K)",
-  "Français": "2160p (4K)",
-  "한국어": "2160p (4K)",
-  "中文": "2160p (4K)",
-  "العربية": "2160p (4K)",
-  "Tiếng Việt": "2160p (4K)"
- },
- "144p (least data)": {
-  "日本語": "144p (データ量最小)",
-  "Español": "144p (menos datos)",
-  "Deutsch": "144p (wenigste Daten)",
-  "Français": "144p (moins de données)",
-  "한국어": "144p (데이터 최소)",
-  "中文": "144p（最省流量）",
-  "العربية": "144p (أقل استهلاك للبيانات)",
-  "Tiếng Việt": "144p (ít dữ liệu nhất)"
- },
- "YouTube and YouTube Music play at this quality, or the nearest below it a video has - lower uses less data and memory. You can still change one video's quality in YouTube's own menu. Other sites choose their own.": {
-  "日本語": "YouTubeとYouTube Musicはこの画質、または動画にあるそれ以下で最も近い画質で再生されます。低いほどデータ量とメモリが少なくなります。個々の動画の画質はYouTubeのメニューで変更できます。ほかのサイトは独自に画質を選びます。",
-  "Español": "YouTube y YouTube Music se reproducen con esta calidad, o la más cercana por debajo que tenga el vídeo; cuanto más baja, menos datos y memoria usa. Puedes seguir cambiando la calidad de un vídeo en el menú de YouTube. Otros sitios eligen la suya.",
-  "Deutsch": "YouTube und YouTube Music spielen in dieser Qualität ab oder in der nächstniedrigeren, die ein Video hat – niedriger braucht weniger Daten und Speicher. Die Qualität eines einzelnen Videos lässt sich weiterhin im YouTube-Menü ändern. Andere Websites wählen ihre eigene.",
-  "Français": "YouTube et YouTube Music sont lus dans cette qualité, ou la plus proche en dessous dont dispose la vidéo ; plus elle est basse, moins elle utilise de données et de mémoire. Vous pouvez toujours changer la qualité d'une vidéo dans le menu de YouTube. Les autres sites choisissent la leur.",
-  "한국어": "YouTube와 YouTube Music은 이 화질 또는 동영상에 있는 그보다 낮은 가장 가까운 화질로 재생됩니다. 낮을수록 데이터와 메모리를 적게 씁니다. 동영상별 화질은 YouTube 메뉴에서 바꿀 수 있습니다. 다른 사이트는 자체적으로 화질을 고릅니다.",
-  "中文": "YouTube 和 YouTube Music 以此画质播放，或使用视频现有的低于它的最接近画质——越低，流量和内存占用越少。你仍可在 YouTube 的菜单中更改单个视频的画质。其他网站自行选择画质。",
-  "العربية": "يُشغَّل YouTube وYouTube Music بهذه الجودة، أو بأقرب جودة أدنى منها يتيحها الفيديو - الأقل يستهلك بيانات وذاكرة أقل. لا يزال بإمكانك تغيير جودة فيديو واحد من قائمة YouTube نفسها. تختار المواقع الأخرى جودتها بنفسها.",
-  "Tiếng Việt": "YouTube và YouTube Music phát ở chất lượng này, hoặc mức gần nhất thấp hơn mà video có - càng thấp càng tốn ít dữ liệu và bộ nhớ. Bạn vẫn có thể đổi chất lượng từng video trong menu của YouTube. Các trang khác tự chọn chất lượng."
  },
  "How loud the Web tab stays while it's lowered: 0% is silent, 100% leaves it as it is.": {
   "日本語": "音量を下げている間のウェブタブの大きさ: 0%で無音、100%で変わりません。",

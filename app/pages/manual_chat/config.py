@@ -5,14 +5,15 @@ manual data lives. No Qt - Transcribe's AI translation reads the same
 settings (one place to set a key), and the tests run on plain Python.
 
 API keys: read from the environment FIRST, settings second. In settings a
-key is kept locked to the Windows account (core/secrets_store.py, DPAPI), not
-as typed, so a copied or synced settings file - or its .bak - holds nothing
+key is protected by DPAPI or the Mac login Keychain (core/secrets_store.py),
+so a copied or synced settings file - or its .bak - holds nothing
 usable; anyone who would rather not have a key on disk at all can export
 BUDDY_LLM_API_KEY (or GEMINI_API_KEY) and leave the settings field empty.
 """
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from .agent import DEFAULT_MAX_STEPS, MAX_MAX_STEPS
 from .llm import (
     PROVIDER_ANTHROPIC,
     PROVIDER_AZURE,
+    PROVIDER_CODEX,
     PROVIDER_GEMINI,
     PROVIDER_GROQ,
     PROVIDER_LLAMACPP,
@@ -82,6 +84,15 @@ PROVIDER_SPEC = {
             "console.anthropic.com/settings/keys</a>. Leave the key empty to "
             "use $ANTHROPIC_API_KEY from your environment instead."
         ),
+    },
+    PROVIDER_CODEX: {
+        "label": "Codex (ChatGPT)",
+        "model_key": "model_codex",
+        "api_key_key": "",
+        "base_url_key": "",
+        "env_vars": (),
+        "model_placeholder": "Codex default",
+        "note": "Uses your ChatGPT account and Codex limits. Leave the model blank for the default.",
     },
     PROVIDER_OPENAI_API: {
         "label": "OpenAI",
@@ -242,6 +253,7 @@ DEFAULTS = {
     "model_anthropic": "claude-sonnet-5",
     "model_ollama": "",
     "model_openai": "",
+    "model_codex": "",
     "model_openai_api": "",
     "model_openrouter": "",
     "model_groq": "",
@@ -284,6 +296,8 @@ DEFAULTS = {
     # How many tool-call turns the agent may make per answer before it
     # gives up (Ask Buddy Settings -> "Tool call budget").
     "max_steps": DEFAULT_MAX_STEPS,
+    "chat_inspector": False,
+    "long_tasks": False,
     # The answer shown as the model writes it (llm.py streams), and up to
     # three questions offered under each answer.
     "stream_answers": True,
@@ -410,8 +424,9 @@ def migrate_legacy_settings(settings):
     """
     spec = PROVIDER_SPEC.get(settings.get("provider", PROVIDER_GEMINI))
     if not spec:
+        lock_stored_keys(settings, keep_legacy=True)
         return
-    moved = False
+    moved = {}
     for legacy, target in (
         ("model", spec["model_key"]),
         ("api_key", spec["api_key_key"]),
@@ -419,38 +434,34 @@ def migrate_legacy_settings(settings):
     ):
         value = settings.get(legacy, "")
         if value and target and not settings.get(target, ""):
-            settings[target] = value
-            moved = True
-    if moved:
-        settings.save()
-    lock_stored_keys(settings)
+            moved[target] = value
+    # Never write an intermediate copy of the unprotected settings.
+    lock_stored_keys(settings, moved)
 
 
-def lock_stored_keys(settings):
-    """Seals every key still in the file as typed - and the old shared
-    `api_key`, which is removed - then deletes the settings file's .bak,
-    which holds the file as it was before (the keys as typed). Returns True
-    if anything was locked."""
+def lock_stored_keys(settings, moved=None, *, keep_legacy=False):
+    """Seal all keys before saving, then remove any stale plaintext recovery copy."""
     values = getattr(settings, "values", None)
     if not isinstance(values, dict):
         values = settings                 # a plain dict stands in for ToolSettings
-    changed = False
-    for name in key_fields():
-        text = values.get(name)
-        if isinstance(text, str) and text and not secrets_store.is_locked(text):
-            locked = secrets_store.lock(text)
-            if locked != text:
-                values[name] = locked
-                changed = True
-    if values.get("api_key"):
-        values.pop("api_key", None)
-        changed = True
+    updated = {**values, **(moved or {})}
+    if not keep_legacy:
+        updated.pop("api_key", None)
+    updated = secrets_store.locked_settings(updated)
+    changed = updated != values
     if changed:
+        values.clear()
+        values.update(updated)
         settings.save()
-        path = getattr(settings, "_path", None)
-        if path:
-            try:
-                os.remove(atomic_io.backup_path(path))
-            except OSError:
-                pass                         # none there
+    path = getattr(settings, "_path", None)
+    if path and os.path.isfile(path) and secrets_store.available:
+        bak = atomic_io.backup_path(path)
+        try:
+            with open(bak, encoding="utf-8") as source:
+                previous = json.load(source)
+        except (FileNotFoundError, ValueError):
+            pass
+        else:
+            if isinstance(previous, dict) and not secrets_store.protected_settings(previous):
+                os.remove(bak)
     return changed

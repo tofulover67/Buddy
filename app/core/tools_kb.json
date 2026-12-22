@@ -10,11 +10,42 @@
     "works when the shell still shows a placeholder for it."
   ],
   "tools": {
+    "buddy_edit": {
+      "name": "Buddy Edit",
+      "summary": "Plans Fusion animations and Color page grades from descriptions. Matches a reference still locally.",
+      "needs_resolve": true,
+      "capabilities": [
+        "Draft and refine up to eight transforms, pans, Text+ titles and masked colour panels. Slide and fade individual overlays. Timing uses frame offsets from the composition render start.",
+        "Under Fusion, choose Create & edit for new artwork, effects and titles, or Animate existing to scan connected 2D images, including graphs from other creators. Fusion and Color keep separate drafts. Choose up to 16 connections by searching node names, using the Fusion selection, choosing main Merge foregrounds with Scene layers, or picking final outputs. For a Merge choose Foreground to move just the added layer. Describe position, pivot, rotation, independent horizontal and vertical scale, timing and easing by target number. Only the request, motion draft, target count and timing go to the model. Review motion adds editable Transforms with a local backup and one Undo. Replace is an explicit option for a single Transform and bypasses it on that connection while keeping the original node.",
+        "Design vectors lets the model draw original artwork with filled paths, rectangles and ellipses, nested groups, pivots, and keyframes for translation, rotation, size and opacity. Preview and scrub the drawing, inspect its data and ask for revisions before importing native editable Fusion nodes.",
+        "Live vectors builds validated layers directly in the open Fusion composition after target confirmation. Stop keeps completed layers. Original Mix 0 restores the previous image. Backups opens local composition checkpoints. Restore drawing retrieves the latest saved draft after New edit or restart.",
+        "In Design vectors, click Apply to open Fusion comp above the prompt, review the clip and confirm Apply. Include macro adds a standalone CustomTool copy. Version Mix 0 shows editable nodes, 1 shows the macro. Export macro (.setting) saves a standalone macro without changing the project.",
+        "With project changes enabled in Ask Buddy, review the active Fusion target and build a separate branch or insert it before a single MediaOut. Only the request and draft go to the model.",
+        "Color mode starts from a clean local grade. Buddy automatically loads a four to eight node DRX template into a new local version, with exposure, balance, contrast and saturation on separate serial nodes. The original tree stays in its own version. Change node setup offers a custom DRX or prepared nodes. Matching compares an SDR frame and reference on this computer.",
+        "Optional tone curve, bleach bypass, hue selection and split tone each use another node and a generated 3D LUT. Choose a writable registered Resolve LUT folder. Buddy cannot insert nodes into existing wiring or add tracking or windows."
+      ]
+    },
+    "buddy_network": {
+      "name": "Buddy Network",
+      "summary": "Open Buddy Network to use chat. The agent cannot read private chats or send messages.",
+      "needs_resolve": false
+    },
+    "media_manager": {
+      "name": "Media Manager",
+      "summary": "Open Batch Clip Renamer or Media Relink."
+    },
+    "design_studio": {
+      "name": "Design Studio",
+      "summary": "Design, Interactions and Panels for Fusion."
+    },
     "manual_chat": {
       "name": "Ask Buddy",
       "summary": "This chat. Answers DaVinci Resolve questions from the reference manual with chapter and page citations, and can read your open project.",
       "needs_resolve": false,
       "capabilities": [
+        "Use Inspector to move the same previews and proposals between chat and a side panel. In a narrow window the panel sits below chat. Tools opens the available tool list.",
+        "[[mac:Use the available project tools and check the tools list for supported features.]][[win:Ask directly for Fusion designs, new animation on existing connections and local Color grade drafts. With project reads allowed, inspect Fusion to find targets automatically by type, color, mask, wiring and animation timing. Node names stay local unless shared once. Use the nodes guide for individual existing controls and the motion guide for independent X and Y scaling, including squash and stretch. Use fusion_skill to load a local workflow guide. Review each change separately. Existing animation stays connected. Color starts from a clean local grade and uses a new version.]]",
+        "Long tasks overrides the tool call budget for future requests until unchecked. More calls can cost more. Stop cancels a running answer. Time, repeated result and tool data limits still apply.",
         "Hybrid semantic + keyword search over the DaVinci Resolve 21 Reference Manual, citing chapter and page for every claim; the best matches are re-ranked by how much of the question they cover and handed over with the text that follows them, and it can read whole pages on from an excerpt that stops short",
         "Under each answer, Sources lists the manual pages that were read for it (click one to open the manual there), and a note names any page the answer cites that was never read",
         "Click a citation to open the manual PDF at that page; save, search, pin, rename and delete local conversations (one at a time, or all of them); Export saves one as Markdown or plain text",
@@ -26,7 +57,8 @@
         "Checks the current timeline for format mismatches and missing local media paths - then offers what to ask about what it found - and explains the selected clip or clip under the playhead",
         "Uses the detected Free or Studio edition for every question when connected to Resolve",
         "Points you at whichever other Buddy tool automates what you are asking about, with a button that opens it - for Footage Search and Web, already started on the search it suggests",
-        "Runs on the AI model you choose in Settings > AI > Chat assistant: Google Gemini, Anthropic Claude, OpenAI, OpenRouter, OpenCode (pay-as-you-go credits), OpenCode Go (its subscription, which has a key of its own), Groq or Azure OpenAI in the cloud; Ollama, llama.cpp's llama-server (started with --jinja) or LM Studio on your own computer or network; or any other OpenAI-compatible endpoint. The Model dropdown lists the models that provider has once its key or server address is in (Ollama's installed models, an Azure resource's deployments); Refresh fetches the list again, Type a name… takes one that isn't listed, and when the list can't be fetched the model is typed instead. Test connection checks the key, the model and that it can call tools",
+        "For a ChatGPT subscription choose Codex (ChatGPT) under Settings > AI > Chat assistant. Install a recent Codex CLI with isolated sessions. Use Sign in with ChatGPT if needed. Leave Model blank for the Codex default. Ask Buddy, Buddy Edit and subtitle translation share the selection and use Codex limits. The separate OpenAI provider needs an API key.",
+        "Runs on the AI model you choose in Settings > AI > Chat assistant: Google Gemini, Anthropic Claude, Codex (ChatGPT), OpenAI, OpenRouter, OpenCode (pay-as-you-go credits), OpenCode Go (its subscription, which has a key of its own), Groq or Azure OpenAI in the cloud; Ollama, llama.cpp's llama-server (started with --jinja) or LM Studio on your own computer or network; or any other OpenAI-compatible endpoint. The Model dropdown lists the models that provider has once its key or server address is in (Ollama's installed models, an Azure resource's deployments); Refresh fetches the list again, Type a name… takes one that isn't listed, and when the list can't be fetched the model is typed instead. Test connection checks the key, the model and that it can call tools",
         "Revert last change: after Apply, a button under the chat puts back what that change set - renamed Media Pool clips, markers it added, timeline clip colours, and project or timeline settings - only with the same project and timeline open, and only where nothing has changed since (a clip renamed again or a marker edited is left alone, and said so). Bins and timelines it created, flags, metadata and anything deleted can't be reverted from Buddy. The button lasts until the next applied change, another chat, or Buddy closing",
         "Hands a tool more than a search to start with: a bin structure it drafted opens in Project Setup's Bins tab with its preview (nothing is created until Create bins is pressed, and a list of your own is only replaced if you agree), and Media Relink opens on its offline clips (or on media that moved) and scans them - nothing is relinked until you say so",
         "Settings > AI > Manual search shows the folder the manual's data is read from, with Choose folder… to point at manual data kept somewhere else (the folder that holds chunks.jsonl, or one with a manual.txt), Open folder, Use Buddy's own to go back, and Rebuild from PDF…"
@@ -566,7 +598,8 @@
         "The address bar finishes a site as you type ('goo' -> google.com, the rest selected: keep typing, Backspace it away, or Enter to go), from the sites the user goes to (typed ones first), their link bar links, open tabs and a short list of common sites. Only each site is counted, never the pages; Under it, a list of open tabs (Switch to tab) and pages from History that match what's typed - arrow keys and Enter, or a click (a middle-click opens it behind). Typing @tabs first (or Ctrl+Shift+A, ... > Search tabs) lists only the open tabs. Settings > Tools > Web can turn it off; Clear browsing data forgets the sites",
         "Private tabs (Ctrl+Shift+N, right-click the + or the ... menu): kept in memory only - not saved with the open tabs, not used for address bar suggestions, and their cookies and sign-ins are forgotten once the last private tab closes. They have a dashed outline and their own mark; downloads from them are kept",
         "The new-tab page shows the link bar's web links plus the user's own shortcuts: its + (or ... > Add a shortcut to the new-tab page) adds one, and the x on a shortcut removes it. They're kept in the Web tab's settings and don't go on the link bar",
-        "YouTube video quality (Settings > Tools > Web > Video): Automatic, Best available, or a cap from 2160p down to 144p - YouTube and YouTube Music play at it or the nearest below, through YouTube's own player. One video's quality can still be changed in YouTube's menu. Other sites choose their own",
+        "Choose a region under Settings > Tools > Web > Region. Search from Buddy's address bar or a new tab to use it. If you search directly on Google while signed in, Google may use your actual location instead.",
+        "Choose playback quality in YouTube's own player.",
         "History (the ... menu, or Ctrl+H - Cmd+Y on a Mac) opens a window of its own: the pages visited, newest first and grouped by day, kept for 90 days, with a search; click a page to open it in a new tab (Shift+click: in the tab you are on), the x takes one off the list, the arrow keys and Enter work too, and its Clear browsing data button opens that window. Private tabs are never kept in it. Ctrl+J (Cmd+Option+L on a Mac) opens the Downloads window",
         "Profiles (... menu > Profile): one used at a time, each signed in to its own accounts with its own cookies and site data, tabs, history and remembered sites - one for work and one for home, say. Add a profile names a new one and switches to it; switching puts the current profile's tabs away and brings the other's back; Rename and Delete act on the one in use (deleting signs out of everything in it and removes its tabs and history; the last profile can't be deleted). Once there is more than one, a button with the profile's name and colour sits beside the downloads button. Settings, the Downloads list and the downloads folder are shared by every profile; Clear cookies and site data clears only the profile in use",
         "While a tab plays sound, a pause button beside its speaker pauses whatever the page is playing without opening the tab; it turns into a play button to carry on",

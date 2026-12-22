@@ -218,8 +218,9 @@ const snake = (() => {
         const to = KEYS[e.code];
         if (to) {
             e.preventDefault();
+            if (e.repeat) return;   // a held key mustn't queue a turn after a newer press
             if (state === "play") turn(to);
-            else if ((state === "ready" || state === "over") && !e.repeat) go(to);
+            else if (state === "ready" || state === "over") go(to);
         } else if (e.code === "Space" || e.code === "Enter") {
             e.preventDefault();
             if (!e.repeat) (state === "play" ? pause : go)();

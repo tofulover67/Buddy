@@ -48,7 +48,8 @@ const words = (() => {
     let typed = "";
     let state = "play";        // play, won, lost
     let hard = false;          // this word's hard mode, fixed once a guess is in
-    let busy = false;          // tiles turning over: input waits
+    let busy = false;          // previous row is still flipping
+    let submitAfterFlip = false;
     let stats = {};            // {daily: {played, won, streak, best, dist, last}, unlimited: {...}} (page.py)
     let shownEnd = false;      // the end panel came up for this word
     let toastTimer = null, tickTimer = null;
@@ -302,8 +303,7 @@ const words = (() => {
     }
 
     function type(letter) {
-        if (state !== "play" || busy) return;
-        if (typed.length >= LEN) return;
+        if (state !== "play" || typed.length >= LEN) return;
         typed += letter;
         const t = tile(guesses.length, typed.length - 1);
         t.textContent = upper(letter);
@@ -312,7 +312,8 @@ const words = (() => {
     }
 
     function back() {
-        if (state !== "play" || busy || !typed) return;
+        if (state !== "play" || !typed) return;
+        submitAfterFlip = false;
         typed = typed.slice(0, -1);
         const t = tile(guesses.length, typed.length);
         t.textContent = "";
@@ -320,7 +321,11 @@ const words = (() => {
     }
 
     function submit() {
-        if (state !== "play" || busy) return;
+        if (state !== "play") return;
+        if (busy) {
+            submitAfterFlip = typed.length === LEN;
+            return;
+        }
         if (typed.length < LEN) { shake(); return toast("Not enough letters"); }
         if (!VALID.has(typed)) { shake(); return toast("Not in the word list"); }
         if (!guesses.length) hard = prefs.words_hard === true;
@@ -354,6 +359,10 @@ const words = (() => {
             for (let i = 0; i < LEN; i++) tile(row, i).classList.remove("flip");
             paintKeys();
             if (state !== "play") finish();
+            else if (submitAfterFlip) {
+                submitAfterFlip = false;
+                submit();
+            }
         }, (LEN - 1) * STAGGER + FLIP + 30);
     }
 
@@ -379,7 +388,7 @@ const words = (() => {
         guesses = [];
         marks = [];
         typed = "";
-        busy = false;
+        busy = submitAfterFlip = false;
         hard = prefs.words_hard === true;
         state = "play";
         if (saved) {
@@ -460,10 +469,10 @@ const words = (() => {
         if (gameTab !== "words" || e.altKey || e.ctrlKey || e.metaKey) return;
         if (e.target.closest && e.target.closest("input, select, textarea, .modal, .dropdown-pop")) return;
         if (e.target.closest && e.target.closest("button") && (e.key === "Enter" || e.key === " ")) return;
-        if (e.key === "Enter") { e.preventDefault(); press("enter"); }
+        if (e.key === "Enter") { e.preventDefault(); if (!e.repeat) press("enter"); }
         else if (e.key === "Backspace") { e.preventDefault(); press("back"); }
         else if (e.key === "Escape") { if (!$("words-overlay").hidden) hidePanel(); }
-        else if (/^[a-zA-Z]$/.test(e.key)) { e.preventDefault(); press(e.key.toLowerCase()); }
+        else if (/^[a-zA-Z]$/.test(e.key)) { e.preventDefault(); if (!e.repeat) press(e.key.toLowerCase()); }
     });
 
     $("words-mode").addEventListener("click", e => {

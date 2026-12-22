@@ -23,8 +23,8 @@ const pong = (() => {
     };
 
     const court = $("pong-court"), canvas = $("pong-canvas"), ctx = canvas.getContext("2d");
-    const left = {y: (H - PADDLE_H) / 2, score: 0};
-    const right = {y: (H - PADDLE_H) / 2, score: 0};
+    const paddle = () => ({y: (H - PADDLE_H) / 2, score: 0, direction: 0, lead: 0});
+    const left = paddle(), right = paddle();
     const ball = {x: (W - BALL) / 2, y: (H - BALL) / 2, vx: 0, vy: 0, speed: SERVE_SPEED};
     const keys = new Set();
     const ai = {target: H / 2, wait: 0, heading: 0, off: 0};
@@ -32,7 +32,7 @@ const pong = (() => {
     let resumeTo = "serve";
     let serveLeft = 0, serveTo = 1;       // serve countdown; +1 toward the right, -1 the left
     let mouseY = null;
-    let lastFrame = 0, carry = 0, running = false;
+    let lastFrame = 0, carry = 0, frameId = null;
     let colors = {};
     let scale = 1;
 
@@ -133,23 +133,52 @@ const pong = (() => {
     /* --------------------------------------------------- movement -- */
     const clampPaddle = p => { p.y = Math.max(0, Math.min(H - PADDLE_H, p.y)); };
 
+    function steer(p, direction) {
+        if (p.direction === direction) return;
+        p.direction = direction;
+        // A tap can begin and end between paints. Show the first 8 ms
+        // immediately and count it toward the hold, keeping the same speed.
+        p.lead = direction ? 2 * STEP : 0;
+        p.y += direction * PLAYER_SPEED * p.lead;
+        clampPaddle(p);
+    }
+
+    function changeKey(code, down) {
+        if (frameId === null || keys.has(code) === down) return;
+        advance();
+        if (frameId === null) return;       // match ended during advance
+        if (down) keys.add(code);
+        else keys.delete(code);
+        // Set iterates in press order. The latest held direction wins
+        // independently for each player, even when a reversal overlaps.
+        let a = 0, b = 0;
+        for (const key of keys) {
+            const dir = key === "KeyW" || key === "ArrowUp" ? -1 : 1;
+            if (mode() === "two" && key.startsWith("Arrow")) b = dir;
+            else a = dir;
+        }
+        if (a) mouseY = null;
+        steer(left, a);
+        steer(right, b);
+        draw();
+    }
+
+    function moveKeyboard(p, dt) {
+        const used = Math.min(dt, p.lead);
+        p.lead -= used;
+        p.y += p.direction * PLAYER_SPEED * (dt - used);
+    }
+
     function movePlayers(dt) {
-        const two = mode() === "two";
-        const up = two ? keys.has("KeyW") : keys.has("KeyW") || keys.has("ArrowUp");
-        const down = two ? keys.has("KeyS") : keys.has("KeyS") || keys.has("ArrowDown");
-        if (up || down) {
-            left.y += ((down ? 1 : 0) - (up ? 1 : 0)) * PLAYER_SPEED * dt;
+        if (left.direction) {
+            moveKeyboard(left, dt);
             mouseY = null;
         } else if (mouseOn() && mouseY !== null) {
             const gap = mouseY - (left.y + PADDLE_H / 2);
             left.y += Math.sign(gap) * Math.min(Math.abs(gap), PLAYER_SPEED * 2.2 * dt);
         }
-        if (two) {
-            const up2 = keys.has("ArrowUp"), down2 = keys.has("ArrowDown");
-            right.y += ((down2 ? 1 : 0) - (up2 ? 1 : 0)) * PLAYER_SPEED * dt;
-        } else {
-            moveAi(dt);
-        }
+        if (mode() === "two") moveKeyboard(right, dt);
+        else moveAi(dt);
         clampPaddle(left);
         clampPaddle(right);
     }
@@ -228,8 +257,10 @@ const pong = (() => {
         }
     }
 
-    function frame(now) {
-        if (!running) return;
+    // Settle elapsed time with the old input before a direction changes.
+    // Frame callbacks and keyboard events must use the same clock.
+    function advance() {
+        const now = performance.now();
         const dt = Math.min(0.05, (now - lastFrame) / 1000);
         lastFrame = now;
         carry += dt;
@@ -238,17 +269,20 @@ const pong = (() => {
             carry -= STEP;
             if (state !== "play" && state !== "serve") { carry = 0; break; }
         }
+    }
+
+    function frame() {
+        advance();
+        if (frameId === null) return;
         draw();
-        if (state === "play" || state === "serve") requestAnimationFrame(frame);
-        else running = false;
+        frameId = requestAnimationFrame(frame);
     }
 
     function run() {
-        if (running) return;
-        running = true;
+        if (frameId !== null) return;
         carry = 0;
         lastFrame = performance.now();
-        requestAnimationFrame(frame);
+        frameId = requestAnimationFrame(frame);
     }
 
     /* ------------------------------------------------------ states -- */
@@ -269,20 +303,25 @@ const pong = (() => {
                 : (winner === "left" ? "Left player wins" : "Right player wins");
             $("pong-overlay-text").textContent = "Press Space or click to play again";
         }
-        if (next === "play" || next === "serve") run();
+        if (shown) {
+            if (frameId !== null) cancelAnimationFrame(frameId);
+            frameId = null;
+            keys.clear();
+            left.direction = right.direction = left.lead = right.lead = 0;
+            mouseY = null;
+        } else run();
         draw();
     }
 
     function pause() {
         if (state === "play" || state === "serve") {
             resumeTo = state;
-            keys.clear();
             setState("paused");
         }
     }
 
     function go() {
-        primeAudio();
+        if (soundOn()) primeAudio();
         court.focus({preventScroll: true});
         if (state === "ready" || state === "over") newMatch(true);
         else if (state === "paused") setState(resumeTo);
@@ -296,8 +335,7 @@ const pong = (() => {
         if (e.target.closest && e.target.closest("input, select, textarea, button, .modal, .dropdown-pop")) return;
         if (GAME_KEYS.has(e.code)) {
             e.preventDefault();
-            keys.add(e.code);
-            if (state === "play" || state === "serve") primeAudio();
+            if (!e.repeat) changeKey(e.code, true);
         } else if (e.code === "Space" || e.code === "Enter") {
             e.preventDefault();
             if (!e.repeat) (state === "play" || state === "serve" ? pause : go)();
@@ -305,7 +343,9 @@ const pong = (() => {
             pause();
         }
     });
-    document.addEventListener("keyup", e => keys.delete(e.code));
+    document.addEventListener("keyup", e => {
+        if (!e.repeat && keys.has(e.code)) changeKey(e.code, false);
+    });
     court.addEventListener("mousedown", e => {
         e.preventDefault();
         if (state !== "play" && state !== "serve") go();
@@ -318,7 +358,7 @@ const pong = (() => {
     court.addEventListener("mouseleave", () => { mouseY = null; });
 
     // Out of sight or out of focus: paused, so no point goes by unseen.
-    addEventListener("blur", () => { keys.clear(); pause(); });
+    addEventListener("blur", pause);
     document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
     onTab(name => { if (name !== "pong") pause(); else requestAnimationFrame(fit); });
 
@@ -343,6 +383,7 @@ const pong = (() => {
 
     onPrefs(key => {
         drawOptions();
+        if (key === "pong_sound" && soundOn()) primeAudio();
         // A different game to play: a fresh match, from the start screen.
         if (key === "pong_mode" || key === "pong_level" || key === "pong_points") newMatch(false);
     });

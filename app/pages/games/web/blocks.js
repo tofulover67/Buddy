@@ -52,7 +52,8 @@ const blocks = (() => {
     let best = {};            // {score, lines, level} (page.py)
     let state = "ready";      // ready, play, paused, over
     let fallCarry = 0, lockTimer = null, lockResets = 0, lowestY = 0;
-    let held = null;          // {dir, time, carry} while left or right is held
+    const keys = new Set();   // press order, including A/D/S aliases
+    let held = null;          // {dir, wait} while left or right is held
     let softDrop = false;
     let clearing = null;      // {rows, left} while full rows flash
     let running = false, lastFrame = 0;
@@ -203,6 +204,7 @@ const blocks = (() => {
         if (level > was) { blip(784, 0.08, "sine"); blip(1175, 0.12, "sine", 0.08); }
         drawStats();
         spawn(nextType());
+        if (held) shift(held.dir);   // a direction held through the row flash
     }
 
     function newGame() {
@@ -216,8 +218,7 @@ const blocks = (() => {
         level = startLevel;
         backToBack = false;
         clearing = null;
-        held = null;
-        softDrop = false;
+        clearKeys();
         spawn(nextType());
         drawStats();
     }
@@ -240,15 +241,11 @@ const blocks = (() => {
             return;
         }
         if (!piece) return;
-        // Held sideways: once at once (on the key press), then again after DAS, then every ARR.
         if (held) {
-            held.time += dt;
-            if (held.time >= DAS) {
-                held.carry += dt;
-                while (held.carry >= ARR) {
-                    held.carry -= ARR;
-                    if (!shift(held.dir)) { held.carry = 0; break; }
-                }
+            held.wait -= dt;
+            while (held.wait <= 0) {
+                held.wait += ARR;
+                if (!shift(held.dir)) { held.wait = ARR; break; }
             }
         }
         const interval = softDrop ? Math.min(fallTime(), 0.035) : fallTime();
@@ -412,7 +409,7 @@ const blocks = (() => {
             $("blocks-overlay-title").textContent = how.record ? "New best!" : "Game over";
             $("blocks-overlay-text").textContent = `You scored ${score} with ${lines} lines. Press Enter or click to play again`;
         }
-        if (next !== "play") { held = null; softDrop = false; }
+        if (next !== "play") clearKeys();
         if (next === "play") run();
         draw();
     }
@@ -437,12 +434,39 @@ const blocks = (() => {
     }
 
     /* ------------------------------------------------------- input -- */
+    function clearKeys() {
+        keys.clear();
+        held = null;
+        softDrop = false;
+    }
+
+    function updateKeys() {
+        let dir = 0, soft = false;
+        for (const code of keys) {
+            if (KEYS[code] === "soft") soft = true;
+            else dir = KEYS[code] === "left" ? -1 : 1;
+        }
+        if (dir !== (held ? held.dir : 0)) {
+            held = dir ? {dir, wait: DAS} : null;
+            if (dir && piece) shift(dir);
+        }
+        if (soft && !softDrop && piece) {
+            // A tap drops one row. Never spend accumulated normal gravity
+            // at the much faster soft-drop rate.
+            fallCarry = 0;
+            if (dropOne(1)) drawStats();
+        }
+        softDrop = soft;
+        draw();
+    }
+
     document.addEventListener("keydown", e => {
         if (gameTab !== "blocks" || e.ctrlKey || e.altKey || e.metaKey) return;
         if (e.target.closest && e.target.closest("input, select, textarea, button, .modal, .dropdown-pop")) return;
         const action = KEYS[e.code];
         if (e.code === "Escape" || e.code === "KeyP") {
             e.preventDefault();
+            if (e.repeat) return;
             if (state === "play") pause();
             else if (state === "paused" && e.code === "KeyP") go();
             return;
@@ -458,20 +482,14 @@ const blocks = (() => {
             if (e.code === "Space" && !e.repeat) go();
             return;
         }
-        if (clearing || !piece) {
-            if (action === "soft") softDrop = true;
+        if (e.repeat) return;
+        if (action === "left" || action === "right" || action === "soft") {
+            keys.add(e.code);
+            updateKeys();
             return;
         }
-        if (action === "left" || action === "right") {
-            if (e.repeat) return;
-            const dir = action === "left" ? -1 : 1;
-            shift(dir);
-            held = {dir, time: 0, carry: 0};
-        } else if (action === "soft") {
-            softDrop = true;
-        } else if (e.repeat) {
-            return;
-        } else if (action === "cw") {
+        if (clearing || !piece) return;
+        if (action === "cw") {
             rotate(1);
         } else if (action === "ccw") {
             rotate(-1);
@@ -483,9 +501,7 @@ const blocks = (() => {
         draw();
     });
     document.addEventListener("keyup", e => {
-        const action = KEYS[e.code];
-        if (action === "soft") softDrop = false;
-        if ((action === "left" || action === "right") && held && held.dir === (action === "left" ? -1 : 1)) held = null;
+        if (!e.repeat && keys.delete(e.code)) updateKeys();
     });
     court.addEventListener("mousedown", e => {
         e.preventDefault();

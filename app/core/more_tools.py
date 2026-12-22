@@ -21,6 +21,7 @@ from core.web_page import WEB_COMMON_DIR, WebDialog
 # One line on each tool, in everyday words - what someone deciding whether
 # to add it needs to know.
 BLURBS = {
+    "buddy_edit": "Build Fusion animations, grade a clip or match a reference image with separate Color nodes.",
     "manual_chat": "Ask anything about DaVinci Resolve. It can read your project to help, and changes it only if "
                    "you say yes.",
     "audit": "Checks the timeline before delivery – missing media, gaps, flash frames, loudness – with one-click "

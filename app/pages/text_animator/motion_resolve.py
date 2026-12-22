@@ -656,7 +656,8 @@ def comp_frames(comp, clip_frames):
     return float(start), int(round(end - start)) + 1
 
 
-def apply(item, preset_id, plan_for, clip_frames, at=None, canvas=None, mode=FIT, inspector=None, options=None):
+def apply(item, preset_id, plan_for, clip_frames, at=None, canvas=None, mode=FIT, inspector=None, options=None,
+          fresh_only=False):
     """Puts a preset on one clip. `plan_for(frames, rate, at)` is motion.plan
     for it, called with the comp's own frame count and the timeline's rate
     scaled to the comp (`rate` and `at` in comp frames), so a move takes as
@@ -671,8 +672,17 @@ def apply(item, preset_id, plan_for, clip_frames, at=None, canvas=None, mode=FIT
     "speed", "at"}) are kept for Update framing. Raises with a reason."""
     if clip_frames < 2:
         raise RuntimeError("it's only one frame long - too short for a move")
-    remove_units(item)                  # one Buddy move at a time: Animate by's comes off first
-    index, comp, old = _working_comp(item)
+    if fresh_only:
+        # Ask Buddy may add a move to bare footage. Never edit another
+        # comp, remove a Follower, or reset the Inspector in that mode.
+        if item.GetFusionCompCount() != 0:
+            raise RuntimeError("This clip already has a Fusion composition.")
+        index, comp, old = 1, item.AddFusionComp(), None
+        if comp is None:
+            raise RuntimeError("Resolve gave no Fusion composition for it")
+    else:
+        remove_units(item)
+        index, comp, old = _working_comp(item)
     media_out = _media_out(comp)
     if media_out is None:
         raise RuntimeError("its Fusion composition has no MediaOut")
@@ -711,6 +721,8 @@ def apply(item, preset_id, plan_for, clip_frames, at=None, canvas=None, mode=FIT
         raise
     finally:
         _forget(backup)
+    if fresh_only:
+        return
     # The framing is in the comp now; the Inspector goes back to neutral (a
     # crop that couldn't come in stays).
     neutral = {k: v for k, v in fr.NEUTRAL.items() if k not in fr.CROPS or fr.crop_comes_in(raw)}

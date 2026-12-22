@@ -36,7 +36,8 @@ const breakout = (() => {
     let state = "ready";      // ready, serve, play, paused, cleared, over
     let resumeTo = "play";
     let mouseX = null;
-    let running = false, lastFrame = 0;
+    let frameId = null, lastFrame = 0;
+    let direction = 0, lead = 0;
     let colors = {}, scale = 1;
 
     const soundOn = () => prefs.breakout_sound !== false;
@@ -180,11 +181,32 @@ const breakout = (() => {
     }
 
     /* ------------------------------------------------------ paddle -- */
+    function changeKey(code, down) {
+        if (frameId === null || keys.has(code) === down) return;
+        advance();                      // finish the time spent in the old direction
+        if (frameId === null) return;   // lost the last life or cleared the wall
+        if (down) keys.add(code);
+        else keys.delete(code);
+        let next = 0;
+        for (const key of keys) next = key === "ArrowLeft" || key === "KeyA" ? -1 : 1;
+        if (next !== direction) {
+            direction = next;
+            // As in Pong, show a short tap even between paints. Deduct
+            // this movement from the next frame so holds keep their speed.
+            lead = 0;
+            if (direction) {
+                movePaddle(1 / 120);
+                lead = 1 / 120;
+            }
+        }
+        draw();
+    }
+
     function movePaddle(dt) {
-        const left = keys.has("ArrowLeft") || keys.has("KeyA");
-        const right = keys.has("ArrowRight") || keys.has("KeyD");
-        if (left || right) {
-            paddleX += ((right ? 1 : 0) - (left ? 1 : 0)) * PADDLE_SPEED * dt;
+        if (direction) {
+            const used = Math.min(lead, dt);
+            lead -= used;
+            paddleX += direction * PADDLE_SPEED * (dt - used);
             mouseX = null;
         } else if (mouseOn() && mouseX !== null) {
             const gap = mouseX - (paddleX + PADDLE_W / 2);
@@ -195,22 +217,26 @@ const breakout = (() => {
     }
 
     /* -------------------------------------------------------- time -- */
-    function frame(now) {
-        if (!running) return;
+    function advance() {
+        const now = performance.now();
         const dt = Math.min(0.05, (now - lastFrame) / 1000);
         lastFrame = now;
-        if (state === "play" || state === "serve") movePaddle(dt);
+        if (dt <= 0) return;
+        movePaddle(dt);
         if (state === "play") moveBall(dt);
+    }
+
+    function frame() {
+        advance();
+        if (frameId === null) return;
         draw();
-        if (state === "play" || state === "serve") requestAnimationFrame(frame);
-        else running = false;
+        frameId = requestAnimationFrame(frame);
     }
 
     function run() {
-        if (running) return;
-        running = true;
+        if (frameId !== null) return;
         lastFrame = performance.now();
-        requestAnimationFrame(frame);
+        frameId = requestAnimationFrame(frame);
     }
 
     /* ----------------------------------------------------- drawing -- */
@@ -290,13 +316,19 @@ const breakout = (() => {
         }
         $("breakout-serve").hidden = next !== "serve";
         if (next === "play" || next === "serve") run();
+        else {
+            if (frameId !== null) cancelAnimationFrame(frameId);
+            frameId = null;
+            direction = lead = 0;
+            keys.clear();
+            mouseX = null;
+        }
         draw();
     }
 
     function pause() {
         if (state === "play" || state === "serve") {
             resumeTo = state;
-            keys.clear();
             setState("paused");
         }
     }
@@ -325,7 +357,7 @@ const breakout = (() => {
         if (e.target.closest && e.target.closest("input, select, textarea, button, .modal, .dropdown-pop")) return;
         if (["ArrowLeft", "ArrowRight", "KeyA", "KeyD"].includes(e.code)) {
             e.preventDefault();
-            keys.add(e.code);
+            if (!e.repeat) changeKey(e.code, true);
         } else if (e.code === "Space" || e.code === "Enter") {
             e.preventDefault();
             if (!e.repeat) (state === "play" ? pause : go)();
@@ -333,7 +365,9 @@ const breakout = (() => {
             pause();
         }
     });
-    document.addEventListener("keyup", e => keys.delete(e.code));
+    document.addEventListener("keyup", e => {
+        if (!e.repeat && keys.has(e.code)) changeKey(e.code, false);
+    });
     court.addEventListener("mousedown", e => {
         e.preventDefault();
         if (state !== "play") go();

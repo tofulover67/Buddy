@@ -639,7 +639,6 @@ class WebBrowserPage(ToolPage):
         self._lists_wanted = False
         self._apply_blocking()
         QTimer.singleShot(LISTS_AFTER_MS, self, self._start_lists)
-        engine.set_video_quality(self.settings.get("video_quality"))
         engine.set_youtube_ads(self.settings.get("youtube_ads", False))
         self._apply_region()
         get_i18n().language_changed.connect(self._apply_region)
@@ -1703,14 +1702,6 @@ class WebBrowserPage(ToolPage):
         self.tabs.insert(pinned, tab)          # the end of the pinned ones, or the first of the rest
         self.changed(save=True)
 
-    def _apply_video_quality(self):
-        engine.set_video_quality(self.settings.get("video_quality"))
-        script = browser.youtube_quality_script(browser.video_quality(self.settings.get("video_quality")))
-        for tab in self.tabs:                  # open YouTube pages switch now, not on their next video
-            if tab.page is not None and not tab.asleep and browser.on_site(tab.url, list(browser.YOUTUBE_HOSTS)):
-                for frame in self._frames(tab.page.mainFrame()):
-                    frame.runJavaScript(script, QWebEngineScript.ScriptWorldId.MainWorld, lambda _r: None)
-
     # --------------------------------------------------------- blocking --
     def allowed_sites(self):
         return browser.clean_sites(self.settings.get("allow_ads"))
@@ -2676,20 +2667,14 @@ class WebBrowserPage(ToolPage):
                         placeholder="music.youtube.com\nopen.spotify.com", rows=4,
                         hint_text="One site per line. A site covers everything under it."),
             *self._sound_fields(),
-            sf.heading("Video"),
-            sf.select("video_quality", "YouTube video quality", browser.video_quality(s.get("video_quality")),
-                      list(browser.VIDEO_QUALITIES.items())),
-            sf.hint("YouTube and YouTube Music play at this quality, or the nearest below it a video has - lower "
-                    "uses less data and memory. You can still change one video's quality in YouTube's own menu. "
-                    "Other sites choose their own."),
             sf.heading("Search"),
             sf.select("search", "Search with", s.get("search", browser.DEFAULT_ENGINE), engines, raw=True),
             sf.select("region", "Region", self.region(),
                       [(browser.AUTO_REGION, "Automatic")]
                       + sorted(((code, name) for code, (name, _kl, _lang) in browser.REGIONS.items()),
-                               key=lambda item: tr(item[1])),
-                      tooltip="Which country's results a search gives, and the region sites are told you're in. "
-                              "Automatic leaves it to the search engine and the sites."),
+                               key=lambda item: tr(item[1]))),
+            sf.hint("Search from Buddy's address bar or a new tab to use this region. If you search directly "
+                    "on Google while signed in, Google may use your actual location instead."),
             sf.check("suggest", "Finish addresses as you type", s.get("suggest", True),
                      hint_text="Type \"goo\" and the address bar offers google.com, with the pages you've been to "
                                "and the tabs you have open listed under it. Type @tabs first to look for an open tab."),
@@ -2826,9 +2811,6 @@ class WebBrowserPage(ToolPage):
                 return
             self.settings["duck_level"] = value
             self._apply_ducking()
-        elif key == "video_quality" and value in browser.VIDEO_QUALITIES:
-            self.settings["video_quality"] = value
-            self._apply_video_quality()
         elif key == "suggest":
             self.settings["suggest"] = bool(value)
             if not value:

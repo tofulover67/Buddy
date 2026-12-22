@@ -1,0 +1,202 @@
+main {
+    --hint: color-mix(in srgb, var(--text-strong) 80%, var(--text-dim));
+    height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: var(--page-pad);
+}
+header, nav, #examples, #composeTools, #liveControls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+header { border-bottom: 1px solid var(--card-border); gap: 4px; padding-bottom: 4px; }
+header > .btn { padding: 6px 9px; }
+nav { gap: 4px; }
+nav button, #fusionTasks button {
+    font: inherit; color: var(--text-dim); background: transparent; border: 0; cursor: pointer;
+    display: flex; align-items: center; gap: 8px; padding: 9px 14px; transition: background .15s, color .15s;
+}
+nav button { font-weight: 600; position: relative; }
+nav button[aria-pressed=true], nav button:hover { color: var(--text-strong); }
+nav button[aria-pressed=true]::after {
+    content: ""; position: absolute; height: 2px; bottom: -5px; inset-inline: 4px;
+    background: var(--accent-text); border-radius: 2px;
+}
+nav button:disabled, #fusionTasks button:disabled { opacity: .65; cursor: default; }
+#fusionTasks {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+    margin: 4px auto 0; width: 100%; max-width: 760px;
+}
+#fusionTasks button {
+    border: 1px solid var(--card-border); background: var(--card-bg); border-radius: var(--card-radius);
+    text-align: start; gap: 12px; padding: 13px 16px; color: var(--text); min-width: 0;
+}
+#fusionTasks button:hover:enabled { border-color: var(--field-focus-border); }
+#fusionTasks button[aria-pressed=true] {
+    border-color: color-mix(in srgb, var(--accent-text) 74%, var(--card-border));
+    background: color-mix(in srgb, var(--accent-text) 8%, var(--card-bg));
+}
+#fusionTasks .icon-svg { width: 22px; height: 22px; stroke-width: 1.65; }
+#fusionTasks button[aria-pressed=true] .icon-svg { color: var(--accent-text); }
+#fusionTasks strong { font-size: 1.08em; color: var(--text-strong); }
+#fusionTasks small { display: block; font-size: var(--fs-sm); color: var(--text-dim); margin-top: 3px; }
+#fusionTasks button::after {
+    content: ""; flex: none; margin-inline-start: auto; width: 11px; height: 11px; border-radius: 50%;
+    border: 1px solid var(--btn-border);
+}
+#fusionTasks button[aria-pressed=true]::after {
+    background: var(--accent-text); border-color: var(--accent-text); box-shadow: inset 0 0 0 2px var(--card-bg);
+}
+#permission {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+    width: 100%; max-width: 760px; margin: 0 auto; padding: 12px 16px;
+    border-inline-start: 4px solid var(--accent-text);
+    background: color-mix(in srgb, var(--accent-text) 10%, var(--surface));
+    overflow-wrap: anywhere;
+}
+#permission > div { flex: 1 1 18em; min-width: 0; }
+#permissionTitle {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 4px;
+    font-size: var(--fs-lg); color: var(--text-strong);
+}
+#permissionTitle svg { color: var(--accent-text); }
+#permissionText { line-height: 1.4; }
+#enableChanges { max-width: 100%; white-space: normal; }
+section { flex: 1; overflow: auto; min-height: 8rem; overflow-wrap: anywhere; }
+section > *, footer { max-width: 760px; margin: 10px auto; width: 100%; }
+main .muted, main .btn.ghost:enabled, #fusionTasks small, nav button { color: var(--hint); }
+main .small { font-size: var(--fs-sm); }
+main .field::placeholder { color: var(--hint); }
+section:has(#intro:not([hidden])) { display: flex; flex-direction: column; }
+#intro { text-align: center; padding: 8px 0; margin-block: auto; }
+#intro h2 { margin: 0 0 6px; font-size: var(--fs-2xl); }
+#intro p { margin: 0 0 20px; }
+#examples { margin: auto; max-width: 600px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+#examples .btn { flex-direction: column; padding: 16px 4px 12px; gap: 11px; white-space: normal; height: 100%; background: var(--card-bg); }
+#examples svg { width: 64px; height: 42px; stroke: var(--text-strong); stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; fill: none; }
+#examples .detail { stroke: var(--text); opacity: .65; }
+#examples .mark { stroke: var(--accent-text); }
+#examples button:hover:enabled { border-color: var(--accent-text); color: var(--text-strong); }
+#motionIdeas .btn { border-radius: var(--r-full); padding: 5px 12px; }
+#motionIdeas .tools { margin: 6px 0; }
+#motionOrder { margin: 7px 0; }
+#motionPanel #motionTip { margin-block: 5px; }
+#motionPanel #pickHelp { margin-block: 7px; }
+#scanBar { margin: 0 0 8px; }
+#scanBar button { padding: 5px 8px; }
+#motionClip { flex: 1; min-width: 10em; }
+#picker { border: 1px solid var(--card-border); border-radius: var(--card-radius); padding: 0 12px; background: var(--card-bg); }
+#picker summary { display: flex; align-items: center; padding: 11px 0; gap: 8px; cursor: pointer; color: var(--text-strong); }
+#picker summary::after {
+    content: ""; width: 6px; height: 6px; border-right: 1.5px solid; border-bottom: 1.5px solid;
+    transform: rotate(45deg); margin-inline: 5px; flex: none;
+}
+#picker[open] summary::after { transform: rotate(225deg); }
+#pickTools { margin-top: 0; gap: 5px; }
+#pickTools .btn { padding: 6px 9px; }
+#motionFilter { min-width: 10em; flex: 1; }
+#motionChoices { max-height: clamp(96px, 20vh, 280px); overflow: auto; border-block: 1px solid var(--card-border); }
+#motionChoices label { display: flex; gap: 8px; align-items: center; padding: 8px; cursor: pointer; }
+#motionChoices label + label { border-top: 1px solid color-mix(in srgb, var(--card-border) 50%, transparent); }
+#motionChoices label:hover, #motionChoices label:has(:checked) { background: color-mix(in srgb, var(--accent-text) 10%, transparent); }
+#motionChoices input { flex: none; accent-color: var(--accent-text); }
+#motionChoices > p { text-align: center; margin: 16px; }
+#motionChoices span { min-width: 0; }
+#motionChoices .driver { display: block; color: var(--hint); font-size: var(--fs-sm); margin-top: 3px; }
+#motionOrder { font-size: var(--fs-sm); max-height: 110px; overflow: auto; }
+#motionOrder li { padding: 2px 0; }
+#motionPanel p { line-height: 1.4; }
+#motionPanel:not([hidden]) ~ #plan li { white-space: pre-wrap; font-variant-numeric: tabular-nums; }
+h2 { color: var(--text-strong); font-size: 1.4em; }
+#request { color: var(--text-strong); white-space: pre-wrap; margin: 0; }
+#requestRow { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+#requestRow:has(#request:empty) { display: none; }
+#reuse { width: auto; flex: none; }
+@media (max-width: 510px) { #requestRow { flex-wrap: wrap; } }
+article { padding: 16px; }
+ol { padding-left: 24px; line-height: 1.6; }
+li { padding: 6px 0; }
+li::marker { color: var(--accent-text); }
+#note { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 14vh; overflow: auto; }
+#thinking { margin-bottom: 8px; }
+#thinking summary {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+    list-style: none; user-select: none; border-radius: inherit; color: var(--text);
+}
+#thinking summary:focus-visible { outline: 2px solid var(--accent-text); }
+#thinking summary::after {
+    content: ""; width: 6px; height: 6px; flex: none; margin: 0 3px;
+    border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+    transform: rotate(45deg) translate(-1px, -1px); transition: transform .16s ease;
+}
+#thinking[open] summary::after { transform: rotate(225deg) translate(-1px, -1px); }
+#thinking .dots i { background: var(--accent-text); }
+#phase { color: var(--text-strong); font-size: var(--font-size); overflow-wrap: anywhere; }
+#model { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#elapsed { margin-inline-start: auto; font-variant-numeric: tabular-nums; color: var(--text); }
+#activityBody { margin: 0 12px 12px 24px; padding-inline-start: 13px; border-inline-start: 2px solid color-mix(in srgb, var(--accent-text) 50%, transparent); }
+#activityBody { overflow-wrap: anywhere; max-height: 24vh; overflow: auto; }
+#workUpdate, #workDetail { margin-top: 4px; line-height: 1.4; }
+#workUpdate { color: var(--text-strong); }
+#progressLine { margin-top: 4px; font-variant-numeric: tabular-nums; color: var(--text); }
+#attempt::after, #response:not([hidden]) + #quiet::before { content: " · "; }
+#actions { font-size: var(--fs-sm); }
+.composer.card { padding: 10px; margin: 6px 0 0; border: 1px solid var(--field-border); background: var(--field-bg); }
+.composer:focus-within { border-color: var(--field-focus-border); }
+textarea#prompt {
+    width: 100%; min-width: 0; resize: vertical; max-height: 24vh; padding: 5px;
+    background: transparent; border: 0; outline: none; box-shadow: none; line-height: 1.45;
+}
+#composeTools { gap: 6px; padding-top: 6px; }
+#pack { display: inline-flex; align-items: center; gap: 4px; color: var(--hint); font-size: var(--fs-sm); }
+footer { margin: 0 auto; overflow-wrap: anywhere; }
+#note:empty, #request:empty { display: none; }
+@media (max-width: 620px), (max-height: 670px) {
+    main { gap: 8px; }
+    #fusionTasks { margin-top: 0; gap: 6px; }
+    #fusionTasks button { padding: 9px 11px; gap: 9px; }
+    #fusionTasks small { display: none; }
+    #fusionTasks .icon-svg { width: 17px; height: 17px; }
+    #intro h2 { font-size: var(--fs-xl); }
+    #examples .btn { gap: 6px; }
+    #examples svg { width: 48px; height: 32px; }
+    #composeTools .btn, #examples .btn, #pickTools .btn { padding: 6px 8px; }
+}
+@media (max-height: 600px) {
+    #examples svg { display: none; }
+    #intro p { margin-bottom: 10px; }
+}
+@media (max-width: 510px) {
+    #examples { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    #examples .btn { flex-direction: row; }
+    #examples svg { width: 36px; height: 24px; }
+    #motionPanel #scanBar { margin: 0 0 4px; }
+    #fusionTasks button::after { display: none; }
+    #fusionTasks strong { font-size: 1em; }
+    #motionFilter { flex-basis: 100%; }
+    nav button { padding-inline: 8px; }
+    #liveControls { flex-basis: 100%; }
+    #pack { margin-inline-start: auto; }
+    #motionPanel #motionChoices { max-height: 108px; }
+}
+@media (max-width: 380px) {
+    #fusionTasks .icon-svg { display: none; }
+    #fusionTasks button { justify-content: center; padding-inline: 5px; }
+    #picker summary { flex-wrap: wrap; }
+}
+[hidden] { display: none; }
+.tools, .previews, #amount:not([hidden]) { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+.tools { flex-wrap: wrap; }
+#colorTree {
+    background: var(--card-bg); border: 1px solid var(--card-border);
+    border-radius: var(--card-radius); padding: 12px 14px; line-height: 1.4;
+}
+#nodeOrder { color: var(--accent-text); margin-top: 4px; }
+#colorTree p { margin: 6px 0; }
+#colorTree summary { color: var(--hint); }
+figure { flex: 1; min-width: 0; margin: 0; text-align: center; }
+figure img { width: 100%; aspect-ratio: 16/9; object-fit: contain; background: var(--raised-bg); border-radius: var(--r-sm); }
+figcaption, summary { font-size: var(--fs-sm); color: var(--text-dim); }
+summary { cursor: pointer; }
+#frame { white-space: pre-line; }
+#strength { flex: 1; min-width: 60px; }
+#knobs label { display: grid; grid-template-columns: 1fr 2fr 4em; gap: 8px; margin: 8px 0; font-size: var(--fs-sm); }
+#knobs input { width: 100%; min-width: 0; }
+#knobs summary { color: var(--text-strong); padding: 5px 0; }
+#canvas { width: 100%; display: block; margin-top: 10px; border-radius: var(--r-sm); }
+#scrub { min-width: 60px; flex: 1; }
+#scene { overflow: auto; max-height: 220px; font-size: var(--fs-sm); }

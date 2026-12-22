@@ -3899,5 +3899,515 @@
   "中文": "OpenCode 有两种密钥。Go 订阅的密钥只能用于 OpenCode Go，按量付费的密钥只能用于 OpenCode：如果这个密钥没错，请在 设置 > AI > 聊天助手 中选择两者中的另一个。",
   "العربية": "لدى OpenCode نوعان من المفاتيح. مفتاح اشتراك Go يعمل فقط مع المزوّد OpenCode Go، ومفتاح الدفع حسب الاستخدام يعمل فقط مع OpenCode: إن كان هذا المفتاح صحيحًا فاختر الآخر من الاثنين في الإعدادات > الذكاء الاصطناعي > مساعد الدردشة.",
   "Tiếng Việt": "OpenCode có hai loại khóa. Khóa của gói đăng ký Go chỉ dùng được với nhà cung cấp OpenCode Go, còn khóa trả theo mức dùng chỉ dùng với OpenCode: nếu khóa này đúng, hãy chọn cái còn lại trong Cài đặt > AI > Trợ lý trò chuyện."
+ },
+ "Sign in with ChatGPT": {
+  "日本語": "ChatGPT でサインイン",
+  "Español": "Iniciar sesión con ChatGPT",
+  "Deutsch": "Mit ChatGPT anmelden",
+  "Français": "Se connecter avec ChatGPT",
+  "한국어": "ChatGPT로 로그인",
+  "中文": "使用 ChatGPT 登录",
+  "العربية": "تسجيل الدخول باستخدام ChatGPT",
+  "Tiếng Việt": "Đăng nhập bằng ChatGPT"
+ },
+ "Signed in with ChatGPT.": {
+  "日本語": "ChatGPT でサインインしました。",
+  "Español": "Has iniciado sesión con ChatGPT.",
+  "Deutsch": "Mit ChatGPT angemeldet.",
+  "Français": "Connexion avec ChatGPT réussie.",
+  "한국어": "ChatGPT로 로그인했습니다.",
+  "中文": "已使用 ChatGPT 登录。",
+  "العربية": "تم تسجيل الدخول باستخدام ChatGPT.",
+  "Tiếng Việt": "Đã đăng nhập bằng ChatGPT."
+ },
+ "Codex default": {
+  "日本語": "Codex の既定値",
+  "Español": "Predeterminado de Codex",
+  "Deutsch": "Codex-Standard",
+  "Français": "Modèle par défaut de Codex",
+  "한국어": "Codex 기본값",
+  "中文": "Codex 默认模型",
+  "العربية": "نموذج Codex الافتراضي",
+  "Tiếng Việt": "Mặc định của Codex"
+ },
+ "Uses your ChatGPT account and Codex limits. Leave the model blank for the default.": {
+  "日本語": "ChatGPT アカウントと Codex の利用枠を使用します。既定のモデルを使うには空欄にしてください。",
+  "Español": "Usa tu cuenta de ChatGPT y los límites de Codex. Deja el modelo en blanco para usar el predeterminado.",
+  "Deutsch": "Verwendet dein ChatGPT-Konto und die Codex-Limits. Lass das Modellfeld für das Standardmodell leer.",
+  "Français": "Utilise votre compte ChatGPT et vos limites Codex. Laissez le champ vide pour utiliser le modèle par défaut.",
+  "한국어": "ChatGPT 계정과 Codex 사용 한도가 적용됩니다. 기본 모델을 쓰려면 모델 칸을 비워 두세요.",
+  "中文": "使用你的 ChatGPT 账户和 Codex 额度。留空即可使用默认模型。",
+  "العربية": "يستخدم حساب ChatGPT وحدود Codex. اترك حقل النموذج فارغًا لاستخدام النموذج الافتراضي.",
+  "Tiếng Việt": "Dùng tài khoản ChatGPT và hạn mức Codex của bạn. Để trống ô mô hình để dùng mặc định."
+ },
+ "Sign in with ChatGPT to use Codex.": {
+  "日本語": "Codex を使うには ChatGPT でサインインしてください。",
+  "Español": "Inicia sesión con ChatGPT para usar Codex.",
+  "Deutsch": "Melde dich mit ChatGPT an, um Codex zu verwenden.",
+  "Français": "Connectez-vous avec ChatGPT pour utiliser Codex.",
+  "한국어": "Codex를 사용하려면 ChatGPT로 로그인하세요.",
+  "中文": "请使用 ChatGPT 登录以使用 Codex。",
+  "العربية": "سجّل الدخول باستخدام ChatGPT لاستخدام Codex.",
+  "Tiếng Việt": "Đăng nhập bằng ChatGPT để dùng Codex."
+ },
+ "Install or update Codex, then restart Buddy.": {
+  "日本語": "Codex をインストールまたは更新して Buddy を再起動してください。",
+  "Español": "Instala o actualiza Codex y reinicia Buddy.",
+  "Deutsch": "Installiere oder aktualisiere Codex und starte Buddy neu.",
+  "Français": "Installez ou mettez à jour Codex, puis redémarrez Buddy.",
+  "한국어": "Codex를 설치하거나 업데이트한 다음 Buddy를 다시 시작하세요.",
+  "中文": "请安装或更新 Codex，然后重启 Buddy。",
+  "العربية": "ثبّت Codex أو حدّثه ثم أعد تشغيل Buddy.",
+  "Tiếng Việt": "Cài đặt hoặc cập nhật Codex rồi khởi động lại Buddy."
+ },
+ "Codex could not start an isolated session. Update Codex and try again.": {
+  "日本語": "Codex の分離セッションを開始できませんでした。Codex を更新して再試行してください。",
+  "Español": "Codex no pudo iniciar una sesión aislada. Actualiza Codex e inténtalo de nuevo.",
+  "Deutsch": "Codex konnte keine isolierte Sitzung starten. Aktualisiere Codex und versuche es erneut.",
+  "Français": "Codex n’a pas pu lancer de session isolée. Mettez Codex à jour et réessayez.",
+  "한국어": "격리된 세션을 시작할 수 없습니다. Codex를 업데이트하고 다시 시도하세요.",
+  "中文": "Codex 无法启动隔离会话。请更新 Codex 后重试。",
+  "العربية": "تعذر على Codex بدء جلسة معزولة. حدّث Codex وحاول مجددًا.",
+  "Tiếng Việt": "Codex không thể mở phiên cách ly. Hãy cập nhật Codex rồi thử lại."
+ },
+ "Codex timed out. Try again.": {
+  "日本語": "Codex がタイムアウトしました。もう一度お試しください。",
+  "Español": "Codex tardó demasiado. Inténtalo de nuevo.",
+  "Deutsch": "Zeitüberschreitung bei Codex. Versuche es erneut.",
+  "Français": "Délai dépassé pour Codex. Réessayez.",
+  "한국어": "Codex 응답 시간이 초과되었습니다. 다시 시도하세요.",
+  "中文": "Codex 超时。请重试。",
+  "العربية": "انتهت مهلة Codex. حاول مجددًا.",
+  "Tiếng Việt": "Codex đã hết thời gian chờ. Vui lòng thử lại."
+ },
+ "Codex could not answer. Check your model, connection and usage limits.": {
+  "日本語": "Codex が応答できませんでした。モデル、接続、利用制限を確認してください。",
+  "Español": "Codex no pudo responder. Comprueba el modelo, la conexión y los límites de uso.",
+  "Deutsch": "Codex konnte nicht antworten. Prüfe Modell, Verbindung und Nutzungslimits.",
+  "Français": "Codex n’a pas pu répondre. Vérifiez le modèle, la connexion et les limites d’utilisation.",
+  "한국어": "Codex가 응답하지 못했습니다. 모델, 연결 및 사용 한도를 확인하세요.",
+  "中文": "Codex 无法回答。请检查模型、网络连接和使用限额。",
+  "العربية": "تعذر على Codex الرد. تحقق من النموذج والاتصال وحدود الاستخدام.",
+  "Tiếng Việt": "Codex không thể trả lời. Hãy kiểm tra mô hình, kết nối và hạn mức sử dụng."
+ },
+ "Inspector": {
+  "日本語": "インスペクタ",
+  "Español": "Inspector",
+  "Deutsch": "Inspektor",
+  "Français": "Inspecteur",
+  "한국어": "인스펙터",
+  "中文": "检查器",
+  "العربية": "المفتش",
+  "Tiếng Việt": "Trình kiểm tra"
+ },
+ "Show inline": {
+  "日本語": "チャット内に表示",
+  "Español": "Mostrar en el chat",
+  "Deutsch": "Im Chat anzeigen",
+  "Français": "Afficher dans le chat",
+  "한국어": "채팅에 표시",
+  "中文": "在聊天中显示",
+  "العربية": "عرض في المحادثة",
+  "Tiếng Việt": "Hiện trong trò chuyện"
+ },
+ "Long tasks": {
+  "日本語": "長時間タスク",
+  "Español": "Tareas largas",
+  "Deutsch": "Lange Aufgaben",
+  "Français": "Tâches longues",
+  "한국어": "장시간 작업",
+  "中文": "长任务",
+  "العربية": "مهام طويلة",
+  "Tiếng Việt": "Tác vụ dài"
+ },
+ "More calls can increase cost.": {
+  "日本語": "呼び出しが増えると費用も増える場合があります。",
+  "Español": "Más llamadas pueden aumentar el coste.",
+  "Deutsch": "Weitere Aufrufe können mehr kosten.",
+  "Français": "Plus d’appels peuvent augmenter le coût.",
+  "한국어": "추가 호출로 비용이 늘어날 수 있습니다.",
+  "中文": "增加调用次数可能产生更多费用。",
+  "العربية": "قد تزيد التكلفة مع زيادة الاستدعاءات.",
+  "Tiếng Việt": "Thêm lượt gọi có thể tăng chi phí."
+ },
+ "Previews and proposed changes will appear here.": {
+  "日本語": "プレビューと変更案がここに表示されます。",
+  "Español": "Aquí verás las vistas previas y los cambios propuestos.",
+  "Deutsch": "Hier erscheinen Vorschauen und Änderungsvorschläge.",
+  "Français": "Les aperçus et modifications proposées apparaîtront ici.",
+  "한국어": "미리보기와 변경 제안이 여기에 표시됩니다.",
+  "中文": "预览和建议的更改将在此显示。",
+  "العربية": "ستظهر المعاينات والتغييرات المقترحة هنا.",
+  "Tiếng Việt": "Bản xem trước và đề xuất thay đổi sẽ hiện ở đây."
+ },
+ "Ask about Resolve or describe an edit…": {
+  "日本語": "Resolve について質問するか、編集内容を入力…",
+  "Español": "Pregunta por Resolve o describe un cambio…",
+  "Deutsch": "Frage zu Resolve stellen oder Bearbeitung beschreiben…",
+  "Français": "Posez une question sur Resolve ou décrivez une modification…",
+  "한국어": "Resolve 질문 또는 편집 요청 입력…",
+  "中文": "询问 Resolve 或描述编辑需求…",
+  "العربية": "اسأل عن Resolve أو صف تعديلاً…",
+  "Tiếng Việt": "Hỏi về Resolve hoặc mô tả chỉnh sửa…"
+ },
+ "Share Fusion node names with the model for the next message": {
+  "日本語": "次のメッセージで Fusion のノード名をモデルと共有",
+  "Español": "Compartir los nombres de nodos de Fusion con el modelo en el próximo mensaje",
+  "Deutsch": "Fusion-Nodennamen bei der nächsten Nachricht mit dem Modell teilen",
+  "Français": "Partager les noms des nœuds Fusion avec le modèle au prochain message",
+  "한국어": "다음 메시지에 Fusion 노드 이름을 모델과 공유",
+  "中文": "在下一条消息中与模型共享 Fusion 节点名称",
+  "العربية": "مشاركة أسماء عقد Fusion مع النموذج في الرسالة التالية",
+  "Tiếng Việt": "Chia sẻ tên nút Fusion với mô hình trong tin nhắn tiếp theo"
+ },
+ "Fusion names included": {
+  "日本語": "Fusion の名前を含む",
+  "Español": "Nombres de Fusion incluidos",
+  "Deutsch": "Fusion-Namen enthalten",
+  "Français": "Noms Fusion inclus",
+  "한국어": "Fusion 이름 포함",
+  "中文": "包含 Fusion 名称",
+  "العربية": "يشمل أسماء Fusion",
+  "Tiếng Việt": "Có tên nút Fusion"
+ },
+ "Review grade": {
+  "日本語": "グレードを確認",
+  "Español": "Revisar etalonaje",
+  "Deutsch": "Farbkorrektur prüfen",
+  "Français": "Vérifier l’étalonnage",
+  "한국어": "색보정 검토",
+  "中文": "检查调色",
+  "العربية": "مراجعة تدرج الألوان",
+  "Tiếng Việt": "Xem lại chỉnh màu"
+ },
+ "Review in Fusion": {
+  "日本語": "Fusion で確認",
+  "Español": "Revisar en Fusion",
+  "Deutsch": "In Fusion prüfen",
+  "Français": "Vérifier dans Fusion",
+  "한국어": "Fusion에서 검토",
+  "中文": "在 Fusion 中检查",
+  "العربية": "مراجعة في Fusion",
+  "Tiếng Việt": "Xem lại trong Fusion"
+ },
+ "Enable project changes…": {
+  "日本語": "プロジェクトの変更を許可…",
+  "Español": "Permitir cambios en el proyecto…",
+  "Deutsch": "Projektänderungen zulassen…",
+  "Français": "Autoriser les changements du projet…",
+  "한국어": "프로젝트 변경 허용…",
+  "中文": "允许项目更改…",
+  "العربية": "السماح بتغييرات المشروع…",
+  "Tiếng Việt": "Cho phép thay đổi dự án…"
+ },
+ "Dismiss": {
+  "日本語": "閉じる",
+  "Español": "Cerrar",
+  "Deutsch": "Schließen",
+  "Français": "Fermer",
+  "한국어": "닫기",
+  "中文": "关闭",
+  "العربية": "إغلاق",
+  "Tiếng Việt": "Đóng"
+ },
+ "Capture frame": {
+  "日本語": "フレームを取得",
+  "Español": "Capturar fotograma",
+  "Deutsch": "Einzelbild aufnehmen",
+  "Français": "Capturer une image",
+  "한국어": "프레임 캡처",
+  "中文": "捕获帧",
+  "العربية": "التقاط إطار",
+  "Tiếng Việt": "Chụp khung hình"
+ },
+ "Match reference…": {
+  "日本語": "参照画像に合わせる…",
+  "Español": "Igualar referencia…",
+  "Deutsch": "An Referenz anpassen…",
+  "Français": "Faire correspondre à la référence…",
+  "한국어": "참조에 맞추기…",
+  "中文": "匹配参考图…",
+  "العربية": "مطابقة المرجع…",
+  "Tiếng Việt": "Khớp ảnh tham chiếu…"
+ },
+ "Remove reference": {
+  "日本語": "参照画像を削除",
+  "Español": "Quitar referencia",
+  "Deutsch": "Referenz entfernen",
+  "Français": "Retirer la référence",
+  "한국어": "참조 제거",
+  "中文": "移除参考图",
+  "العربية": "إزالة المرجع",
+  "Tiếng Việt": "Bỏ tham chiếu"
+ },
+ "Choose LUT folder…": {
+  "日本語": "LUT フォルダーを選択…",
+  "Español": "Elegir carpeta de LUT…",
+  "Deutsch": "LUT-Ordner wählen…",
+  "Français": "Choisir le dossier LUT…",
+  "한국어": "LUT 폴더 선택…",
+  "中文": "选择 LUT 文件夹…",
+  "العربية": "اختيار مجلد LUT…",
+  "Tiếng Việt": "Chọn thư mục LUT…"
+ },
+ "Strength": {
+  "日本語": "強さ",
+  "Español": "Intensidad",
+  "Deutsch": "Stärke",
+  "Français": "Intensité",
+  "한국어": "강도",
+  "中文": "强度",
+  "العربية": "القوة",
+  "Tiếng Việt": "Cường độ"
+ },
+ "Color grade": {
+  "日本語": "カラーグレード",
+  "Español": "Etalonaje",
+  "Deutsch": "Farbkorrektur",
+  "Français": "Étalonnage",
+  "한국어": "색보정",
+  "中文": "调色",
+  "العربية": "تدرج الألوان",
+  "Tiếng Việt": "Chỉnh màu"
+ },
+ "Fusion motion": {
+  "日本語": "Fusion モーション",
+  "Español": "Movimiento de Fusion",
+  "Deutsch": "Fusion-Bewegung",
+  "Français": "Mouvement Fusion",
+  "한국어": "Fusion 모션",
+  "中文": "Fusion 动画",
+  "العربية": "حركة Fusion",
+  "Tiếng Việt": "Chuyển động Fusion"
+ },
+ "Fusion edit": {
+  "日本語": "Fusion 編集",
+  "Español": "Edición Fusion",
+  "Deutsch": "Fusion-Bearbeitung",
+  "Français": "Montage Fusion",
+  "한국어": "Fusion 편집",
+  "中文": "Fusion 编辑",
+  "العربية": "تعديل Fusion",
+  "Tiếng Việt": "Chỉnh sửa Fusion"
+ },
+ "Vector design": {
+  "日本語": "ベクターデザイン",
+  "Español": "Diseño vectorial",
+  "Deutsch": "Vektorgrafik",
+  "Français": "Création vectorielle",
+  "한국어": "벡터 디자인",
+  "中文": "矢量设计",
+  "العربية": "تصميم متجهي",
+  "Tiếng Việt": "Thiết kế véc-tơ"
+ },
+ "Approximation": {
+  "日本語": "近似プレビュー",
+  "Español": "Aproximación",
+  "Deutsch": "Annäherung",
+  "Français": "Aperçu approximatif",
+  "한국어": "근사치",
+  "中文": "近似预览",
+  "العربية": "تقريب",
+  "Tiếng Việt": "Gần đúng"
+ },
+ "New local version. Your original grade stays available.": {
+  "日本語": "新しいローカルバージョンです。元のグレードは保持されます。",
+  "Español": "Nueva versión local. Se conserva el etalonaje original.",
+  "Deutsch": "Neue lokale Version. Das ursprüngliche Grading bleibt erhalten.",
+  "Français": "Nouvelle version locale. L’étalonnage original reste disponible.",
+  "한국어": "새 로컬 버전입니다. 기존 색보정은 유지됩니다.",
+  "中文": "新建本地版本。原始调色仍然可用。",
+  "العربية": "نسخة محلية جديدة. يبقى التدرج الأصلي متاحًا.",
+  "Tiếng Việt": "Tạo phiên bản cục bộ mới. Bản màu gốc vẫn được giữ."
+ },
+ "Add new Transforms and keep existing animation.": {
+  "日本語": "新しい Transform を追加し、既存のアニメーションを保持します。",
+  "Español": "Añadir nuevos Transform y conservar la animación existente.",
+  "Deutsch": "Neue Transform-Nodes hinzufügen und vorhandene Animation behalten.",
+  "Français": "Ajouter des nœuds Transform en conservant l’animation existante.",
+  "한국어": "새 Transform을 추가하고 기존 애니메이션을 유지합니다.",
+  "中文": "添加新的 Transform 并保留现有动画。",
+  "العربية": "إضافة عقد Transform جديدة مع الاحتفاظ بالحركة الحالية.",
+  "Tiếng Việt": "Thêm Transform mới và giữ hoạt ảnh hiện có."
+ },
+ "Separate branch. MediaOut stays connected to the original.": {
+  "日本語": "別のブランチです。MediaOut は元の接続を維持します。",
+  "Español": "Rama separada. MediaOut sigue conectado al original.",
+  "Deutsch": "Separater Zweig. MediaOut bleibt mit dem Original verbunden.",
+  "Français": "Branche séparée. MediaOut reste connecté à l’original.",
+  "한국어": "별도 분기입니다. MediaOut은 원본에 연결된 상태로 유지됩니다.",
+  "中文": "创建独立分支。MediaOut 保持原连接。",
+  "العربية": "فرع منفصل. يبقى MediaOut متصلًا بالأصل.",
+  "Tiếng Việt": "Nhánh riêng. MediaOut vẫn kết nối với bản gốc."
+ },
+ "Build editable layers in Fusion after confirmation.": {
+  "日本語": "確認後に Fusion で編集可能なレイヤーを作成します。",
+  "Español": "Crear capas editables en Fusion tras confirmar.",
+  "Deutsch": "Nach Bestätigung bearbeitbare Ebenen in Fusion erstellen.",
+  "Français": "Créer des calques modifiables dans Fusion après confirmation.",
+  "한국어": "확인 후 Fusion에 편집 가능한 레이어를 만듭니다.",
+  "中文": "确认后在 Fusion 中创建可编辑图层。",
+  "العربية": "إنشاء طبقات قابلة للتحرير في Fusion بعد التأكيد.",
+  "Tiếng Việt": "Tạo lớp có thể chỉnh sửa trong Fusion sau khi xác nhận."
+ },
+ "Ask about DaVinci Resolve or describe an edit. You can review proposed changes before applying them.": {
+  "日本語": "DaVinci Resolve について質問するか、希望する編集内容を入力してください。提案された変更は適用前に確認できます。",
+  "Español": "Pregunta sobre DaVinci Resolve o describe una edición. Puedes revisar los cambios propuestos antes de aplicarlos.",
+  "Deutsch": "Stelle eine Frage zu DaVinci Resolve oder beschreibe eine Bearbeitung. Du kannst die vorgeschlagenen Änderungen vor dem Anwenden prüfen.",
+  "Français": "Posez une question sur DaVinci Resolve ou décrivez une modification. Vous pouvez examiner les changements proposés avant de les appliquer.",
+  "한국어": "DaVinci Resolve에 대해 질문하거나 원하는 편집을 설명해 주세요. 제안된 변경 사항을 적용하기 전에 검토할 수 있습니다.",
+  "中文": "询问有关 DaVinci Resolve 的问题或描述想做的编辑。你可以在应用前查看建议的更改。",
+  "العربية": "اسأل عن DaVinci Resolve أو صف التعديل الذي تريده. يمكنك مراجعة التغييرات المقترحة قبل تطبيقها.",
+  "Tiếng Việt": "Hãy hỏi về DaVinci Resolve hoặc mô tả chỉnh sửa bạn muốn. Bạn có thể xem lại các thay đổi được đề xuất trước khi áp dụng."
+ },
+ "Show previews inline": {
+  "日本語": "プレビューを会話内に表示",
+  "Español": "Mostrar vistas previas en el chat",
+  "Deutsch": "Vorschauen im Chat anzeigen",
+  "Français": "Afficher les aperçus dans la discussion",
+  "한국어": "채팅 안에 미리보기 표시",
+  "中文": "在对话中显示预览",
+  "العربية": "عرض المعاينات داخل المحادثة",
+  "Tiếng Việt": "Hiện bản xem trước trong cuộc trò chuyện"
+ },
+ "Dock previews and project changes": {
+  "日本語": "プレビューとプロジェクトの変更をサイドパネルに表示",
+  "Español": "Acoplar vistas previas y cambios del proyecto",
+  "Deutsch": "Vorschauen und Projektänderungen andocken",
+  "Français": "Ancrer les aperçus et les modifications du projet",
+  "한국어": "미리보기 및 프로젝트 변경 사항 고정",
+  "中文": "停靠预览和项目更改",
+  "العربية": "تثبيت المعاينات وتغييرات المشروع",
+  "Tiếng Việt": "Ghim bản xem trước và thay đổi dự án"
+ },
+ "Choose a writable folder registered in Resolve.": {
+  "日本語": "Resolve に登録済みで書き込み可能なフォルダーを選択してください。",
+  "Español": "Elige una carpeta registrada en Resolve con permisos de escritura.",
+  "Deutsch": "Wähle einen in Resolve registrierten Ordner mit Schreibzugriff.",
+  "Français": "Choisissez un dossier enregistré dans Resolve avec accès en écriture.",
+  "한국어": "Resolve에 등록된 쓰기 가능한 폴더를 선택하세요.",
+  "中文": "选择已在 Resolve 中注册且可写入的文件夹。",
+  "العربية": "اختر مجلدًا مسجلاً في Resolve يمكنك الكتابة فيه.",
+  "Tiếng Việt": "Chọn thư mục có quyền ghi đã đăng ký trong Resolve."
+ },
+ "Reviewing edit…": {
+  "日本語": "編集内容を確認中…",
+  "Español": "Revisando la edición…",
+  "Deutsch": "Bearbeitung wird geprüft…",
+  "Français": "Vérification de la modification…",
+  "한국어": "편집 내용 검토 중…",
+  "中文": "正在检查编辑…",
+  "العربية": "جارٍ مراجعة التعديل…",
+  "Tiếng Việt": "Đang xem lại chỉnh sửa…"
+ },
+ "Continue beyond the usual tool budget. Longer runs can use more paid tokens.": {
+  "日本語": "通常のツール実行回数の上限を超えて続行します。実行が長引くと有料トークンの使用量が増える場合があります。",
+  "Español": "Continuar más allá del límite habitual de herramientas. Las tareas largas pueden consumir más tokens de pago.",
+  "Deutsch": "Über das übliche Limit für Werkzeugaufrufe hinaus fortfahren. Längere Aufgaben können mehr kostenpflichtige Tokens verbrauchen.",
+  "Français": "Continuer au-delà de la limite habituelle des appels d’outils. Les tâches longues peuvent consommer plus de jetons payants.",
+  "한국어": "일반 도구 사용 한도를 넘어 계속합니다. 오래 실행하면 유료 토큰을 더 사용할 수 있습니다.",
+  "中文": "超过常规工具调用限制后继续。长时间运行可能会消耗更多付费令牌。",
+  "العربية": "المتابعة بعد تجاوز الحد المعتاد لاستخدام الأدوات. قد تستهلك المهام الأطول المزيد من الرموز المدفوعة.",
+  "Tiếng Việt": "Tiếp tục vượt giới hạn gọi công cụ thông thường. Tác vụ dài hơn có thể dùng thêm token trả phí."
+ },
+ "Share Fusion node names once": {
+  "日本語": "次の送信時のみFusionノード名を共有",
+  "Español": "Compartir nombres de nodos de Fusion una vez",
+  "Deutsch": "Fusion-Node-Namen einmal teilen",
+  "Français": "Partager les noms des nœuds Fusion une fois",
+  "한국어": "Fusion 노드 이름 한 번 공유",
+  "中文": "仅共享一次 Fusion 节点名称",
+  "العربية": "مشاركة أسماء عقد Fusion مرة واحدة",
+  "Tiếng Việt": "Chia sẻ tên nút Fusion một lần"
+ },
+ "Review target": {
+  "日本語": "対象を確認",
+  "Español": "Revisar destino",
+  "Deutsch": "Ziel prüfen",
+  "Français": "Vérifier la cible",
+  "한국어": "대상 검토",
+  "中文": "检查目标",
+  "العربية": "مراجعة الهدف",
+  "Tiếng Việt": "Kiểm tra đích"
+ },
+ "Choose images": {
+  "日本語": "画像を選択",
+  "Español": "Elegir imágenes",
+  "Deutsch": "Bilder auswählen",
+  "Français": "Choisir des images",
+  "한국어": "이미지 선택",
+  "中文": "选择图像",
+  "العربية": "اختيار الصور",
+  "Tiếng Việt": "Chọn hình ảnh"
+ },
+ "Add a motion preset": {
+  "日本語": "モーションプリセットを追加",
+  "Español": "Añadir un preajuste de movimiento",
+  "Deutsch": "Bewegungsvorgabe hinzufügen",
+  "Français": "Ajouter un préréglage de mouvement",
+  "한국어": "모션 프리셋 추가",
+  "中文": "添加运动预设",
+  "العربية": "إضافة إعداد حركة مسبق",
+  "Tiếng Việt": "Thêm mẫu chuyển động"
+ },
+ "Select one video clip or still with no Fusion comp. Existing Inspector settings stay in place.": {
+  "日本語": "Fusionコンポジションのない動画または静止画を1つ選択してください。インスペクタの既存設定は保持されます。",
+  "Español": "Selecciona un clip de vídeo o una imagen sin composición de Fusion. Se conservarán los ajustes del Inspector.",
+  "Deutsch": "Wähle einen Videoclip oder ein Standbild ohne Fusion-Komposition. Die Inspector-Einstellungen bleiben erhalten.",
+  "Français": "Sélectionnez un clip vidéo ou une image sans composition Fusion. Les réglages de l’inspecteur seront conservés.",
+  "한국어": "Fusion 컴포지션이 없는 비디오 클립 또는 스틸 하나를 선택하세요. 기존 인스펙터 설정은 유지됩니다.",
+  "中文": "请选择一个没有 Fusion 合成的视频片段或静帧。现有检查器设置将保留。",
+  "العربية": "اختر مقطع فيديو واحدًا أو صورة ثابتة بلا تكوين Fusion. ستبقى إعدادات المفتش الحالية.",
+  "Tiếng Việt": "Chọn một đoạn video hoặc ảnh tĩnh không có bố cục Fusion. Các thiết lập trong Inspector được giữ nguyên."
+ },
+ "Checking the target…": {
+  "日本語": "対象を確認中…",
+  "Español": "Comprobando el destino…",
+  "Deutsch": "Ziel wird geprüft…",
+  "Français": "Vérification de la cible…",
+  "한국어": "대상 확인 중…",
+  "中文": "正在检查目标…",
+  "العربية": "جارٍ التحقق من الهدف…",
+  "Tiếng Việt": "Đang kiểm tra đích…"
+ },
+ "The target changed. Request a new preview.": {
+  "日本語": "対象が変わりました。新しいプレビューをリクエストしてください。",
+  "Español": "El destino cambió. Solicita una nueva vista previa.",
+  "Deutsch": "Das Ziel hat sich geändert. Fordere eine neue Vorschau an.",
+  "Français": "La cible a changé. Demandez un nouvel aperçu.",
+  "한국어": "대상이 변경되었습니다. 새 미리보기를 요청하세요.",
+  "中文": "目标已更改。请请求新的预览。",
+  "العربية": "تغير الهدف. اطلب معاينة جديدة.",
+  "Tiếng Việt": "Đích đã thay đổi. Hãy yêu cầu bản xem trước mới."
+ },
+ "This operation is no longer available.": {
+  "日本語": "この操作は現在利用できません。",
+  "Español": "Esta operación ya no está disponible.",
+  "Deutsch": "Diese Aktion ist nicht mehr verfügbar.",
+  "Français": "Cette opération n’est plus disponible.",
+  "한국어": "이 작업은 더 이상 사용할 수 없습니다.",
+  "中文": "此操作已不可用。",
+  "العربية": "لم تعد هذه العملية متاحة.",
+  "Tiếng Việt": "Thao tác này không còn khả dụng."
+ },
+ "Fusion nodes": {
+  "日本語": "Fusion ノード",
+  "Español": "Nodos de Fusion",
+  "Deutsch": "Fusion-Nodes",
+  "Français": "Nœuds Fusion",
+  "한국어": "Fusion 노드",
+  "中文": "Fusion 节点",
+  "العربية": "عُقد Fusion",
+  "Tiếng Việt": "Nút Fusion"
+ },
+ "Changes affect every use of these nodes. Existing animation stays protected.": {
+  "日本語": "変更はこれらのノードのすべての使用箇所に反映されます。既存のアニメーションは保護されます。",
+  "Español": "Los cambios afectan a todos los usos de estos nodos. La animación existente queda protegida.",
+  "Deutsch": "Die Änderungen gelten überall, wo diese Nodes verwendet werden. Vorhandene Animationen bleiben geschützt.",
+  "Français": "Les modifications s’appliquent partout où ces nœuds sont utilisés. L’animation existante reste protégée.",
+  "한국어": "이 노드가 사용되는 모든 곳에 변경 사항이 적용됩니다. 기존 애니메이션은 보호됩니다.",
+  "中文": "更改会影响使用这些节点的所有位置。现有动画将受到保护。",
+  "العربية": "تسري التغييرات على كل مواضع استخدام هذه العُقد. تظل الحركة الحالية محمية.",
+  "Tiếng Việt": "Thay đổi áp dụng ở mọi nơi dùng các nút này. Hoạt ảnh hiện có vẫn được bảo vệ."
  }
 }

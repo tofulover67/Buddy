@@ -124,6 +124,31 @@ class WebThemeTests(unittest.TestCase):
             self.assertRegex(v["table-head-bg"], r"^#[0-9A-Fa-f]{6}$")
             self.assertGreaterEqual(t.contrast_ratio(v["text-dim"], v["table-head-bg"]), 4.5, sub)
 
+    def test_modern_shares_default_choices_but_has_its_own_surfaces(self):
+        name = "DaVinciModern"
+        self.assertIn(name, t.list_themes())
+        self.assertEqual(t.theme_label(name), "DaVinci Modern")
+        self.assertEqual(t.list_subthemes(name), t.list_subthemes("Resolve"))
+        self.assertEqual(t.default_subtheme(name), t.default_subtheme("Resolve"))
+        self.assertEqual(t.pane_radius("Resolve"), 0)
+        self.assertGreaterEqual(t.pane_radius(name), 12)
+        for sub in t.list_subthemes(name):
+            with self.subTest(sub=sub):
+                tokens = t.get_theme_tokens(name, sub, "#117766", "#F2F3F5", "#FFFFFF")
+                if sub == t.SUBTHEME_CUSTOM:
+                    self.assertEqual(tokens["primary"], "#117766")
+                    self.assertEqual(tokens["surface_container"], "#FFFFFF")
+                theme = web_theme(name, sub, tokens)
+                self.assertEqual(theme["family"], "davinci_modern")
+                v = theme["vars"]
+                self.assertEqual(v["card-radius"], f"{t.pane_radius(name)}px")
+                self.assertEqual(v["nav-marker"], "transparent")
+                self.assertEqual(v["nav-active-border"], "transparent")
+                for fg, bg in (("accent-fg", "accent-bg"), ("accent-hover-fg", "accent-hover-bg"),
+                               ("text", "card-bg"), ("text-dim", "card-bg"),
+                               ("nav-active-fg", "nav-active-bg"), ("field-fg", "field-bg")):
+                    self.assertGreaterEqual(t.contrast_ratio(v[fg], v[bg]), 4.5, (sub, fg, bg))
+
     def test_resolve_keeps_its_measured_greys(self):
         v = web_theme("Resolve", "DaVinci", t.get_theme_tokens("Resolve", "DaVinci"))["vars"]
         self.assertEqual(v["btn-bg"], t.RESOLVE["panel"])

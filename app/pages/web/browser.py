@@ -32,9 +32,8 @@ SEARCH_ENGINES = {
 }
 DEFAULT_ENGINE = "duckduckgo"
 
-# Where the user is, set by hand (Settings > Tools > Web > Region): which
-# country's results a search gives, and the language-and-region sites are
-# told the user prefers. Country code -> (name, DuckDuckGo's region, the
+# Region preference for searches started in Buddy and the language
+# header sent to sites. Country code -> (name, DuckDuckGo's region, the
 # region's own language). "" is Automatic: the engines and sites decide.
 AUTO_REGION = ""
 REGIONS = {
@@ -93,7 +92,6 @@ DEFAULTS = {
     "profiles": [],         # clean_profiles: [{"id", "name", "color"}], the first made if none
     "profile": "default",   # the one in use: "tabs", "active" and "sites" above are its own
     "profile_state": {},    # the others' {"tabs", "active", "sites"}, put away (clean_profile_state)
-    "video_quality": "auto",  # VIDEO_QUALITIES
     "zoom": {},             # clean_zoom: {site: factor} - a site's zoom, remembered
     "permissions": {},      # clean_permissions: {site: {kind: True/False}} - camera, microphone...
     "dark_pages": "off",    # DARK_PAGES
@@ -360,61 +358,9 @@ def is_tracker(request_host, page_host, blocked=BLOCKED):
     return any(".".join(parts[i:]) in blocked for i in range(len(parts) - 1))
 
 
-# ----------------------------------------------------------- video quality --
-
-# YouTube's (and YouTube Music's) quality, set through its own player: the
-# chosen one, or the nearest below it a video has. Other sites choose their
-# own - there's no common way to ask. Stored key -> what Settings shows.
-VIDEO_QUALITIES = {"auto": "Automatic (YouTube decides)", "best": "Best available", "2160": "2160p (4K)",
-                   "1440": "1440p", "1080": "1080p", "720": "720p", "480": "480p", "360": "360p",
-                   "144": "144p (least data)"}
-DEFAULT_VIDEO_QUALITY = "auto"
-# YouTube's names, lowest first.
-_YOUTUBE_QUALITY = {"144": "tiny", "240": "small", "360": "medium", "480": "large", "720": "hd720",
-                    "1080": "hd1080", "1440": "hd1440", "2160": "hd2160"}
-YOUTUBE_HOSTS = ("youtube.com", "youtube-nocookie.com")
-
-
-def video_quality(value):
-    return value if value in VIDEO_QUALITIES else DEFAULT_VIDEO_QUALITY
-
-
-def youtube_quality_script(choice):
-    """For YouTube's pages (and its players embedded in other sites): each
-    video, as it starts, put at `choice` - once, so picking another quality
-    in YouTube's own menu still works. Run again with a new choice, it
-    takes over from the one before (one timer per page)."""
-    want = {"auto": "auto", "best": "best"}.get(choice) or _YOUTUBE_QUALITY.get(choice, "auto")
-    order = ["tiny", "small", "medium", "large", "hd720", "hd1080", "hd1440", "hd2160", "highres"]
-    return (
-        "(() => {\n"
-        f"  if (!{list(YOUTUBE_HOSTS)!r}.some(h => location.hostname === h || location.hostname.endsWith('.' + h))) return;\n"
-        f"  window.__buddyQuality = {want!r};\n"
-        "  if (window.__buddyQuality !== 'auto') window.__buddyQualitySet = '';\n"
-        "  if (window.__buddyQualityTimer) return;\n"
-        f"  const ORDER = {order!r};\n"
-        "  window.__buddyQualityTimer = setInterval(() => {\n"
-        "    const want = window.__buddyQuality, p = document.getElementById('movie_player');\n"
-        "    if (!p || !p.getAvailableQualityLevels || !p.setPlaybackQualityRange) return;\n"
-        "    if (want === 'auto') {                     // back to YouTube's own choice, once\n"
-        "      if (window.__buddyQualitySet) { p.setPlaybackQualityRange('auto', 'auto'); window.__buddyQualitySet = ''; }\n"
-        "      return;\n"
-        "    }\n"
-        "    const levels = p.getAvailableQualityLevels().filter(q => q !== 'auto');   // best first\n"
-        "    const video = p.getVideoData ? (p.getVideoData() || {}).video_id : '';\n"
-        "    if (!levels.length || !video) return;\n"
-        "    const q = want === 'best' ? levels[0]\n"
-        "      : levels.find(l => ORDER.indexOf(l) <= ORDER.indexOf(want)) || levels[levels.length - 1];\n"
-        "    const key = video + ' ' + want;\n"
-        "    if (window.__buddyQualitySet === key) return;\n"
-        "    p.setPlaybackQualityRange(q, q);\n"
-        "    window.__buddyQualitySet = key;\n"
-        "  }, 1000);\n"
-        "})();"
-    )
-
-
 # ------------------------------------------------------- YouTube's video ads --
+
+YOUTUBE_HOSTS = ("youtube.com", "youtube-nocookie.com")
 
 # YouTube's video ads come from YouTube itself, so no filter list stops
 # them: they're entries in the data YouTube's player is handed for each

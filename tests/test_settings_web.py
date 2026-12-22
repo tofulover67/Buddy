@@ -396,9 +396,18 @@ class ToolSectionTests(unittest.TestCase):
 
         return Page()
 
+    def test_codex_shows_sign_in_without_a_key(self):
+        page = self.chat_page(provider="codex")
+        fields = [f for f in page._chat_fields() if f]
+        self.assertFalse({"api_key", "base_url"} & {f.get("key") for f in fields})
+        self.assertIn("codex_login", [b["action"] for f in fields if f["kind"] == "buttons" for b in f["items"]])
+        with mock.patch.object(page, "_start_job") as start:
+            page.on_settings_action("codex_login", UI())
+            self.assertEqual(start.call_args.args[0], "codex_login")
+
     def test_the_model_dropdown_lists_each_providers_models(self):
         from core import secrets_store
-        lists = {"gemini": ["gemini-3.8-flash", "gemini-3.8-pro"], "anthropic": ["claude-opus-5", "claude-sonnet-5"],
+        lists = {"codex": ["chat-model"], "gemini": ["gemini-3.8-flash", "gemini-3.8-pro"], "anthropic": ["claude-opus-5", "claude-sonnet-5"],
                  "openai_api": ["gpt-4.1", "o4-mini"], "openrouter": ["meta-llama/llama-3.3-70b-instruct"],
                  "groq": ["llama-3.3-70b-versatile"], "azure": ["my-deployment"], "ollama": ["qwen3:14b"],
                  "llamacpp": ["local-model"], "lmstudio": ["qwen3-14b"], "openai": ["custom-1"],

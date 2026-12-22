@@ -174,6 +174,46 @@ def _material(tokens, shape):
     }
 
 
+def _davinci_modern(t, shape):
+    """Resolve's compact hierarchy with rounded surfaces and quieter dividers."""
+    out = _material(t, shape)
+    panel, raised = t["surface_container"], t["surface_container_high"]
+    text, dim = t["on_surface"], t["outline"]
+    edge, accent = t["outline_variant"], t["primary"]
+    light = _is_light(panel)
+    ink = "#111216" if light else "#FFFFFF"
+    active = _blend(panel, accent, .16)
+    link = ensure_contrast(_blend(accent, ink, .25), panel)
+    # Use a deeper coral for filled actions so the white lettering holds up.
+    fg = "#FFFFFF" if accent.upper() == "#E45140" else t["on_primary"]
+    fill = ensure_contrast(accent, fg)
+    hover = ensure_contrast(_blend(fill, ink, .08), fg)
+    out.update({
+        "page-pad": "12px", "card-gap": "12px", "card-pad": "14px 16px",
+        "card-shadow": "0 2px 6px rgba(0,0,0,.07)",
+        "card-head-pad": "8px 12px", "card-border": edge,
+        "text": text, "text-dim": dim, "text-strong": text,
+        "accent-text": link, "link": link,
+        "btn-bg": raised, "btn-fg": text, "btn-border": edge,
+        "btn-pad": "6px 12px", "btn-weight": "500", "btn-hover-fg": text,
+        "btn-hover-border": _blend(panel, ink, .24), "btn-press-bg": active,
+        "accent-bg": fill, "accent-fg": fg, "accent-weight": "600",
+        "accent-hover-bg": hover, "accent-hover-fg": fg,
+        "field-pad": "7px 10px", "field-bg": _blend(panel, "#000000", .12) if not light else "#FFFFFF",
+        "field-border": _blend(panel, ink, .16), "field-focus-border": link, "field-focus-bw": "1px",
+        "scroll": _blend(panel, ink, .22), "scroll-hover": _blend(panel, ink, .39), "scroll-width": "8px",
+        "header-bg": panel, "rail-bg": panel, "title-fg": text, "title-weight": "600",
+        "nav-pad": "8px 12px", "nav-size": "13px", "nav-weight": "500", "nav-radius": "8px",
+        "nav-fg": dim, "nav-active-bg": active, "nav-active-fg": ensure_contrast(link, active),
+        "nav-active-border": "transparent", "nav-hover-fg": text, "nav-marker": "transparent",
+        "nav-heading": dim, "tab-active-fg": link, "bubble-bg": raised,
+        "bubble-border": "transparent", "buddy-dot": accent, "buddy-text": text, "you-text": dim,
+        "dot-glow": "none", "table-head-bg": raised,
+        "pop-shadow": "0 10px 28px rgba(0,0,0,.22)",
+    })
+    return out
+
+
 def _retro(tokens, shape):
     """Retro: the template's ink outlines on paper, flat - no glows - and
     ink-framed fills where others use a tint (its dim text is its ink, so a
@@ -468,6 +508,7 @@ _BY_FAMILY = {
     "saas": _saas,
     "nova": _nova,
     "resolve": _resolve,
+    "davinci_modern": _davinci_modern,
     "offworld": _offworld,
     "desktop": _desktop,
 }

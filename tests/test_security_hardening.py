@@ -139,6 +139,26 @@ class TransportTests(unittest.TestCase):
 
 
 class SecretTests(unittest.TestCase):
+    def test_failed_protection_leaves_existing_settings_alone(self):
+        from pages.manual_chat.settings_panel import ChatSettingsMixin
+
+        class Settings(dict):
+            save = mock.Mock()
+
+        original = {"provider": "gemini", "api_key": "dummy-old"}
+        settings = Settings(original)
+        with mock.patch.object(secrets_store, "available", True), mock.patch.object(secrets_store, "IS_MAC", False), \
+                mock.patch.object(secrets_store, "_dpapi", side_effect=OSError):
+            with self.assertRaises(OSError):
+                config.migrate_legacy_settings(settings)
+            settings.save.assert_not_called()
+            self.assertEqual(settings, original)
+            for key in ("api_key", "embed_api_key"):
+                page, ui = mock.Mock(), mock.Mock()
+                ChatSettingsMixin.on_setting(page, key, "dummy-new", ui)
+                page._save.assert_not_called()
+                self.assertEqual(ui.status.call_args.args[1], "danger")
+
     @unittest.skipUnless(sys.platform == "win32", "DPAPI is Windows'")
     def test_a_key_is_sealed_and_comes_back(self):
         locked = secrets_store.lock("sk-dummy-123")

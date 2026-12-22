@@ -2,24 +2,21 @@
 """
 Keeping a secret (an AI provider's API key) out of a plain settings file.
 
-lock() turns it into "dpapi:<base64>", sealed by Windows to this Windows
-account (DPAPI): the settings file, its backup, a copied support folder or
-a synced one then hold nothing another person or PC can use. unlock() gives
-the key back, and passes an unlocked (older) value through unchanged, so
-settings written before this still work until they're locked.
-
-This keeps a key from files left lying around - it can't hide it from
-something already running as this user. Off Windows there is no DPAPI, so
-a value is stored as typed.
+Windows uses DPAPI. On macOS a separate random key in the login Keychain
+protects each value with authenticated encryption. Only the sealed values
+belong in settings and backups. Both formats are recognised on either OS,
+so a restore on another platform never treats ciphertext as a provider key.
 
 No Qt, so it's unit-tested.
 """
 
 import base64
 import ctypes
+import os
 import sys
 
 PREFIX = "dpapi:"
+MAC_PREFIX = "keychain:v1:"
 _ENTROPY = b"Buddy secrets v1"
 
 
@@ -47,23 +44,41 @@ def _dpapi(data, encrypt):
         kernel32.LocalFree(out.pbData)
 
 
-available = sys.platform == "win32"
+IS_MAC = sys.platform == "darwin"
+available = sys.platform == "win32" or IS_MAC
+
+
+def _mac_crypt(data, encrypt):
+    from core import mac_keychain
+    try:
+        from cryptography.exceptions import InvalidTag, UnsupportedAlgorithm
+        from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
+    except ImportError as exc:
+        raise OSError("API key protection needs the cryptography package.") from exc
+    if not encrypt and len(data) < 12 + 16:
+        raise ValueError("Incomplete protected key.")
+    try:
+        cipher = ChaCha20Poly1305(mac_keychain.key(create=encrypt))
+        if encrypt:
+            nonce = os.urandom(12)
+            return nonce + cipher.encrypt(nonce, data, _ENTROPY)
+        return cipher.decrypt(data[:12], data[12:], _ENTROPY)
+    except (InvalidTag, UnsupportedAlgorithm, ValueError, AttributeError) as exc:
+        raise OSError("Couldn't use the protected API key.") from exc
 
 
 def is_locked(text):
-    return isinstance(text, str) and text.startswith(PREFIX)
+    return isinstance(text, str) and text.startswith((PREFIX, MAC_PREFIX))
 
 
 def lock(text):
-    """`text` sealed to this Windows account ("" stays ""; one already
-    locked, or any text where there's no DPAPI, comes back unchanged)."""
+    """Seal a key once. A protection failure must stop the save."""
     text = (text or "").strip() if isinstance(text, str) else ""
     if not text or is_locked(text) or not available:
         return text
-    try:
-        return PREFIX + base64.b64encode(_dpapi(text.encode("utf-8"), True)).decode("ascii")
-    except OSError:
-        return text                       # better a working key than none: it's stored as typed
+    if IS_MAC:
+        return MAC_PREFIX + base64.b64encode(_mac_crypt(text.encode("utf-8"), True)).decode("ascii")
+    return PREFIX + base64.b64encode(_dpapi(text.encode("utf-8"), True)).decode("ascii")
 
 
 def unlock(text):
@@ -73,9 +88,31 @@ def unlock(text):
         return ""
     if not is_locked(text):
         return text
-    if not available:
+    if not available or IS_MAC != text.startswith(MAC_PREFIX):
         return ""
     try:
-        return _dpapi(base64.b64decode(text[len(PREFIX):], validate=True), False).decode("utf-8")
+        prefix = MAC_PREFIX if IS_MAC else PREFIX
+        blob = base64.b64decode(text[len(prefix):], validate=True)
+        return (_mac_crypt(blob, False) if IS_MAC else _dpapi(blob, False)).decode("utf-8")
     except (OSError, ValueError):
         return ""
+
+
+def _key_field(name):
+    return name in ("api_key", "embed_api_key") or name.startswith("api_key_")
+
+
+def protected_settings(values):
+    """May the old settings be copied to .bak without exposing a key?"""
+    return isinstance(values, dict) and all(not value or is_locked(value) for name, value in values.items()
+                                            if _key_field(name))
+
+
+def locked_settings(values):
+    """Protect every provider, including older fields and the embedding server.
+    Return a copy so a failed migration leaves the original values intact."""
+    result = dict(values)
+    for name, value in values.items():
+        if _key_field(name):
+            result[name] = lock(value)
+    return result

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--DbAppVer="19.1.3.0007" DbPrjVer="14"-->
+<Gallery::GyStill DbId="f710d254-b3eb-51da-834d-c3c7ea6c9614">
+ <FieldsBlob/><SrcHint/><SrcType>1</SrcType><GalleryPath/>
+ <Label>Buddy Serial 8</Label><RecTC>00:00:00:00</RecTC><SrcTC>00:00:00:00</SrcTC>
+ <DpxDescriptor>50</DpxDescriptor><Width>1920</Width><Height>1080</Height>
+ <BitDepth>10</BitDepth><PAR>1</PAR><Endianship>1</Endianship>
+ <CreateTime>2025-01-01T00:00:00.000</CreateTime>
+ <pClipFullVer><ListMgt::LmVersion DbId="3705f272-9251-5d04-8b84-c163ae7fc6c7"><FieldsBlob/><Name/><HasCorrection>true</HasCorrection><VerType>0</VerType><ImplVersion>1</ImplVersion><IncludedInRecording>true</IncludedInRecording><FlatPassEnabled>false</FlatPassEnabled><RGBAOutputEnabled>false</RGBAOutputEnabled><Body>8128b52ffd602201650900c6103f3850c5261db82a3765b831b6282ce3518a5834617fdcc64877f6402244c0e85073a84d5783bcb50a8b409a1f89f37fc1dab949da9b90bddb06320032002f00930d427558c52704f26064343c0345d7eb68c7ef174db56ddbe6f051ad2ea6f0d155dd5eb89389e523aeee0d2cc7d4618019103300404b3c1da381b28fd6f1307cde862cfd42d1c92e322b335074458e7e0c9fa08920241b77e2f11ba0dc7b353e2785139f769aa8f4692589c24f0bb18aa917a4efd35a3cfa4c1584b4e4138c746409459740494f1c7fd0f15868d927a4650111d561eee37222dd9693a09a69e5feadcafc0ae7f56965fa5b0ffc57361445ff697f2a3fad9434463a051300caabd250d73c7006340364a60a00ce8066bc0801dc10e010e030a97b561513d6288690608d90541c7750c6</Body><UseVersionClipProcParams>true</UseVersionClipProcParams></ListMgt::LmVersion></pClipFullVer>
+ <pTrackVer><ListMgt::LmVersion DbId="ea3a37a3-e066-51a7-8aa5-68fc98418367"><FieldsBlob/><Name/><HasCorrection>false</HasCorrection><VerType>1</VerType><ImplVersion>1</ImplVersion><IncludedInRecording>true</IncludedInRecording><FlatPassEnabled>false</FlatPassEnabled><RGBAOutputEnabled>false</RGBAOutputEnabled><Body>8128b52ffd20684103000a4408ffffffff0f10011a2208800f10b8081d0000803f20800f28b808350000803f38800f40b80848ffffffff0f20c2fb124a0408021040520408031040580160808bd2bb061a2020be0128b401380140554a00520c0a0a08818080800c1202100260808bd2bb06</Body><UseVersionClipProcParams>true</UseVersionClipProcParams></ListMgt::LmVersion></pTrackVer>
+ <PrimaryCCMode>0</PrimaryCCMode>
+</Gallery::GyStill>

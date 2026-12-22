@@ -314,6 +314,10 @@ class FootageSearchPage(FootageSettingsMixin, WebToolPage):
                 except (sqlite3.Error, OSError):
                     pass
         self._push()
+        query = getattr(self, "_after_scan_query", None)
+        self._after_scan_query = None
+        if query and self.catalog and self.isVisible():
+            self.prefill(query)
 
     # ------------------------------------------------- where the index is --
 
@@ -455,6 +459,17 @@ class FootageSearchPage(FootageSettingsMixin, WebToolPage):
         self._push()
 
     # ------------------------------------------------------------ finding --
+
+    def search_from_chat(self, text):
+        """The first search can arrive while on_shown is scanning the pool."""
+        if not self.search.state()["ready"]:
+            raise ValueError("Set up Footage Search first.")
+        if self.loading:
+            self._after_scan_query = text
+        elif self.catalog and not self._trouble():
+            self.prefill(text)
+        else:
+            raise ValueError(self.problem or self._trouble() or "Check the Media Pool first.")
 
     def prefill(self, text):
         """From Ask Buddy's offer (ToolPage.prefill): the shot to look for."""

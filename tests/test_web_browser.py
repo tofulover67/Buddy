@@ -73,6 +73,8 @@ class RegionTests(unittest.TestCase):
         self.assertEqual(b.search_url("fusion", "brave", "FR"), "https://search.brave.com/search?q=fusion&country=fr")
         self.assertEqual(b.search_url("fusion", "google", b.AUTO_REGION), "https://www.google.com/search?q=fusion")
         self.assertEqual(b.search_url("fusion", "google", "XX"), "https://www.google.com/search?q=fusion")
+        direct = "https://www.google.com/search?q=fusion"
+        self.assertEqual(b.address_to_url(direct, "google", "AU"), direct)
         self.assertEqual(b.address_to_url("color grading", "google", "AU"),
                          "https://www.google.com/search?q=color+grading&gl=AU")
         self.assertEqual(b.address_to_url("youtube.com", "google", "AU"), "https://youtube.com")     # not a search
@@ -200,62 +202,6 @@ class SignInTests(unittest.TestCase):
         info.reset_mock()
         f.interceptRequest(info)
         self.assertTrue(info.setHttpHeader.called)
-
-
-class VideoQualityTests(unittest.TestCase):
-    """YouTube's quality through its own player - tried on a stand-in
-    player in a page that says it's www.youtube.com."""
-
-    def setUp(self):
-        self.app = QApplication.instance() or QApplication([])
-
-    def run_in_youtube(self, choice, levels, video="abc"):
-        from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
-        page = QWebEnginePage(QWebEngineProfile(self.app), self.app)
-        self.addCleanup(page.deleteLater)
-        done = []
-        page.loadFinished.connect(done.append)
-        player = ("<div id=movie_player></div><script>const p = document.getElementById('movie_player');"
-                  f"p.getAvailableQualityLevels = () => {levels!r}.concat(['auto']);"
-                  f"p.getVideoData = () => ({{video_id: {video!r}}}); window.set = [];"
-                  "p.setPlaybackQualityRange = (a, b) => window.set.push(a + '/' + b);</script>")
-        page.setHtml(player, QUrl("https://www.youtube.com/watch?v=abc"))
-        for _ in range(60):
-            if done:
-                break
-            _wait(50)
-        page.runJavaScript(b.youtube_quality_script(choice))
-        for _ in range(30):                                                  # its timer ticks each second
-            _wait(100)
-            if _js(page, "window.set.length"):
-                break
-        if choice == "auto":
-            _wait(1200)
-        return page, _js(page, "JSON.stringify(window.set)")
-
-    def test_the_chosen_one_or_the_nearest_below(self):
-        levels = ["hd1080", "hd720", "large", "medium", "small", "tiny"]
-        self.assertEqual(self.run_in_youtube("720", levels)[1], '["hd720/hd720"]')
-        self.assertEqual(self.run_in_youtube("1440", levels)[1], '["hd1080/hd1080"]')     # none higher: the best
-        self.assertEqual(self.run_in_youtube("best", levels)[1], '["hd1080/hd1080"]')
-        self.assertEqual(self.run_in_youtube("144", levels)[1], '["tiny/tiny"]')
-        self.assertEqual(self.run_in_youtube("auto", levels)[1], "[]")                   # YouTube decides
-
-    def test_once_a_video_then_back_to_youtube(self):
-        page, first = self.run_in_youtube("480", ["hd720", "large", "medium"])
-        self.assertEqual(first, '["large/large"]')
-        _wait(1200)
-        self.assertEqual(_js(page, "window.set.length"), 1)                  # not again: YouTube's menu still works
-        page.runJavaScript(b.youtube_quality_script("auto"))
-        for _ in range(40):                     # its timer ticks each second - a slow runner, a little later
-            _wait(100)
-            if _js(page, "window.set[window.set.length - 1]") == "auto/auto":
-                break
-        self.assertEqual(_js(page, "window.set[window.set.length - 1]"), "auto/auto")
-
-    def test_other_sites_are_left_alone(self):
-        self.assertIn("'youtube.com'", b.youtube_quality_script("720"))
-        self.assertEqual(b.video_quality("8k"), "auto")
 
 
 class SessionTests(unittest.TestCase):
@@ -919,15 +865,16 @@ class BrowserTests(unittest.TestCase):
         page.on_setting("duck_level", 140, ui)                              # not a level
         page.on_setting("duck_level", "loud", ui)
         self.assertEqual(self.saved["duck_level"], 10)
-        with mock.patch.object(self.engine, "set_video_quality") as told:
-            page.on_setting("video_quality", "720", ui)
-            page.on_setting("video_quality", "8k", ui)
-        self.assertEqual((self.saved["video_quality"], told.call_count), ("720", 1))
+        fields = page.settings_fields()
+        region = next(i for i, field in enumerate(fields) if field.get("key") == "region")
+        self.assertEqual(fields[region + 1]["kind"], "hint")
+        self.assertIn("address bar", fields[region + 1]["text"])
+        self.assertIn("signed in", fields[region + 1]["text"])
         page.on_setting("downloads", os.path.join(self.tmp, "nowhere"), ui)
         ui.alert.assert_called_once()
         keys = [f.get("key") for f in page.settings_fields() if f.get("key")]
         ducking = ["duck", "duck_level"] if audio_sessions.available else []      # lowering the sound is Windows-only
-        self.assertEqual(keys, ["sleep_after", "never_sleep", *ducking, "video_quality", "search",
+        self.assertEqual(keys, ["sleep_after", "never_sleep", *ducking, "search",
                                 "region", "suggest", "dark_pages", "light_sites", "spelling",
                                 "blocking", "youtube_ads", "allow_ads", "downloads", "auto_resolve"])
         page.on_go({"text": "gooey.dev"})

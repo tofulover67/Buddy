@@ -126,8 +126,6 @@ _current = DEFAULT_PROFILE
 _made_hooks = []       # called with each profile as it's made (the browser's downloads)
 _retired = []          # deleted profiles, kept unused until Buddy closes (delete_profile)
 _swept = False
-_quality = browser.DEFAULT_VIDEO_QUALITY
-QUALITY_SCRIPT = "buddy-video-quality"
 _youtube_ads = False
 YOUTUBE_ADS_SCRIPT = "buddy-youtube-ads"
 _private = None
@@ -168,7 +166,6 @@ def _set_up(made):
     script.setRunsOnSubFrames(True)
     script.setSourceCode(browser.firefox_script(_filter.agent.decode()))
     made.scripts().insert(script)
-    _put_quality_script(made)
     _put_youtube_ads_script(made)
     _put_video_script(made)
     _put_media_script(made)
@@ -290,18 +287,6 @@ def _put_video_script(made):
     made.scripts().insert(script)
 
 
-def _put_quality_script(made):
-    for old in made.scripts().find(QUALITY_SCRIPT):
-        made.scripts().remove(old)
-    script = QWebEngineScript()
-    script.setName(QUALITY_SCRIPT)
-    script.setInjectionPoint(QWebEngineScript.DocumentReady)
-    script.setWorldId(QWebEngineScript.MainWorld)         # YouTube's player is the page's own
-    script.setRunsOnSubFrames(True)                       # its players embedded in other sites too
-    script.setSourceCode(browser.youtube_quality_script(_quality))
-    made.scripts().insert(script)
-
-
 def _put_youtube_ads_script(made):
     for old in made.scripts().find(YOUTUBE_ADS_SCRIPT):
         made.scripts().remove(old)
@@ -329,15 +314,6 @@ def set_youtube_ads(on):
     _youtube_ads = bool(on)
     for made in _every_profile():
         _put_youtube_ads_script(made)
-
-
-def set_video_quality(choice):
-    """YouTube's quality from now on, in every profile (pages already open:
-    page.py runs the script in them)."""
-    global _quality
-    _quality = browser.video_quality(choice)
-    for made in _every_profile():
-        _put_quality_script(made)
 
 
 def profile_dir(pid):

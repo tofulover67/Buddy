@@ -27,7 +27,7 @@ def backup_path(path):
     return path + ".bak"
 
 
-def write_json(path, data, indent=2):
+def write_json(path, data, indent=2, *, backup_if=None):
     folder = os.path.dirname(os.path.abspath(path))
     os.makedirs(folder, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=os.path.basename(path) + ".", suffix=".tmp", dir=folder)
@@ -40,8 +40,9 @@ def write_json(path, data, indent=2):
         # replace a good .bak with a damaged copy.
         if os.path.exists(path):
             try:
-                _load(path)
-                shutil.copy2(path, backup_path(path))
+                previous = _load(path)
+                if backup_if is None or backup_if(previous):
+                    shutil.copy2(path, backup_path(path))
             except (OSError, ValueError):
                 pass
         os.replace(tmp, path)

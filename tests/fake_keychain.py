@@ -1,4 +1,4 @@
-"""An in-memory login Keychain for the tests. On a Mac, Buddy Network locks
+"""In-memory login Keychain items for tests. On a Mac, Buddy Network locks
 its saved files with a key it keeps in the Keychain through
 /usr/bin/security (e2e.py); every test gets this instead (tests/_paths.py
 installs it), so the suite never adds to the real Keychain - and a Mac
@@ -40,6 +40,22 @@ class FakeKeychain:
 KEYCHAIN = FakeKeychain()
 
 
+class FakeApiKeychain:
+    """The native Keychain calls for the separate API settings key."""
+    def __init__(self):
+        self.value = None
+
+    def __call__(self, data=None):
+        if data is None:
+            return (-25300, None) if self.value is None else (0, self.value)
+        if self.value is not None:
+            return -25299, None
+        self.value = data
+        return 0, None
+
+
 def install():
+    from core import mac_keychain
+    mac_keychain._item = FakeApiKeychain()
     e2e._security = KEYCHAIN
     e2e._keychain_cache = None

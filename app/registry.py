@@ -47,6 +47,7 @@ def _tool(tool_id, display_name, category, import_path, class_name, mac=False):
 # with comprehensions/concatenation, and keep that last entry as-is.
 REGISTRY = [
     ("Ask", _tool("manual_chat", "Ask Buddy", "Ask", "pages.manual_chat.page", "ManualChatPage", mac=True)),
+    ("Ask", _tool("buddy_edit", "Buddy Edit", "Ask", "pages.buddy_edit.page", "BuddyEditPage")),
 
     ("Audit", _tool("audit", "Audit", "Audit", "pages.audit.page", "AuditPage", mac=True)),
 
