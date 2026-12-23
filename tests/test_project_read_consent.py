@@ -161,6 +161,24 @@ class PageTests(unittest.TestCase):
         self.store["project_read_consent"] = "anthropic"
         self.assertTrue(self.page._build_agent().allow_reads)
 
+    def test_node_names_follow_project_read_permission_and_persistent_opt_out(self):
+        from test_ask_workspace import registry
+        self.page.host.registry = registry()
+        self.use("anthropic", api_key_anthropic="fake")
+        self.assertFalse(self.page._build_agent().editor.share_names)
+        self.page.on_setting("allow_project_reads", True, mock.Mock())
+        for _ in range(2):
+            self.assertTrue(self.page._build_agent().editor.share_names)
+        self.use("gemini", api_key_gemini="fake")
+        self.assertFalse(self.page._build_agent().editor.share_names)
+        self.use("ollama")
+        self.assertTrue(self.page._build_agent().editor.share_names)
+        self.page.on_setting("share_fusion_names", False, mock.Mock())
+        self.page.on_setting("share_fusion_names", "yes", mock.Mock())
+        self.assertFalse(self.page._build_agent().editor.share_names)
+        self.use("anthropic", api_key_anthropic="fake")
+        self.assertFalse(self.page._build_agent().editor.share_names)
+
     def test_settings_model_list_outlives_the_page(self):
         """Settings asks a local server for its models off the UI thread. A page deleted while
         that job waits (on a server that isn't there) took the whole process down with it."""

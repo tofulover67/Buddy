@@ -223,8 +223,24 @@ Buddy.on("append", block => {
 let drafting = false;
 let thinkingOn = false;
 
+// Untrusted display text only. Keep it outside the transcript's messages,
+// answer renderer, clipboard actions and project controls.
+function showPreview(text) {
+    const box = $("thinkingPreview");
+    const follow = box.scrollHeight - box.scrollTop - box.clientHeight < 8;
+    box.textContent = text;
+    box.hidden = !text;
+    if (!text) return;
+    if (follow) box.scrollTop = box.scrollHeight;
+    if (following) requestAnimationFrame(() => scrollToBottom(false));
+}
+Buddy.on("thinkingPreview", text => {
+    showPreview(thinkingOn && $("showThinking").checked ? text : "");
+});
+
 Buddy.on("thinking", data => {
     thinkingOn = data.on;
+    if (!thinkingOn) showPreview("");
     $("thinking").hidden = !data.on || drafting;
     $("thinking-text").textContent = data.message || "Thinking…";
     if (data.on && following) requestAnimationFrame(() => scrollToBottom(true));
@@ -478,8 +494,6 @@ function ask(text) {
     text = (text || "").trim();
     if ((!text && !pictureCount) || sending) return;
     const request = replacing ? {text, replace: true} : {text};
-    if ($("shareNames").checked) request.share_names = true;
-    $("shareNames").checked = false;
     send("send", request);
     setReplacing(false);
     input.value = "";

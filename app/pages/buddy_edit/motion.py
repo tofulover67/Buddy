@@ -4,7 +4,7 @@ import math
 import uuid
 from dataclasses import dataclass
 
-from . import fusion, live
+from . import fusion, fusion_layout, live
 
 
 @dataclass
@@ -331,23 +331,7 @@ def _animate(comp, node, track, start, made):
         channel(node, "Size", 4)
 
 
-def _positions(comp, edges):
-    flow = comp.CurrentFrame.FlowView
-    used = set()
-    for tool in comp.GetToolList(False).values():
-        p = flow.GetPosTable(tool)
-        if p and 1 in p and 2 in p:
-            used.add((round(p[1]), round(p[2])))
-    for edge in edges:
-        p = flow.GetPosTable(edge.pin.GetTool()) or {1: 0, 2: 0}
-        x, y = round(p[1])-2, round(p[2])
-        while (x, y) in used:
-            y -= 2
-        used.add((x, y))
-        yield x, y
-
-
-def _build(graph, edges, tracks, replace):
+def _build(graph, edges, tracks, replace, allowed):
     comp = graph.comp
     made, staged, changed = [], [], []
     if comp.Lock() is False:
@@ -357,7 +341,11 @@ def _build(graph, edges, tracks, replace):
             raise RuntimeError("Could not start an undo group.")
         try:
             comp.CurrentFrame.FlowView.Select()
-            for edge, track, pos in zip(edges, tracks, _positions(comp, edges)):
+            # Include masks, shapes and other non-image parents in the layout.
+            from .fusion_nodes import Inventory
+            layout = fusion_layout.Layout(comp, Inventory(graph).branches)
+            for edge, track in zip(edges, tracks):
+                pos, = layout.chain(edge, 1)
                 _check(edge)
                 source = _upstream(edge, replace)
                 node = comp.AddTool("Transform", *pos)
@@ -377,7 +365,9 @@ def _build(graph, edges, tracks, replace):
                 fusion._connect(edge.pin, node.Output)
                 if not _same(edge.pin, node.Output):
                     raise RuntimeError("Could not verify the animated connection.")
-            return [node.GetAttrs("TOOLS_Name") for _, node in staged]
+            names = [node.GetAttrs("TOOLS_Name") for _, node in staged]
+            layout.finish(allowed)
+            return names
         except Exception as exc:
             restored = True
             for edge, node in reversed(changed):
@@ -408,7 +398,7 @@ def apply(controller, snapshot, indices, tracks, replace, allowed):
     backup_comp(graph)
     if not allowed() or str(controller.resolve.Fusion().GetCurrentComp()) != str(graph.comp):
         raise ValueError("Target or permission changed. Review the comp again.")
-    return _build(graph, edges, tracks, replace)
+    return _build(graph, edges, tracks, replace, allowed)
 
 
 def backup_comp(graph):

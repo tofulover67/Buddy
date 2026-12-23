@@ -130,7 +130,7 @@ class ScrollTests(unittest.TestCase):
         project.GetName.return_value = "Project"
         project.GetUniqueId.return_value = "p"
         req = ops.validate(ops.OPS, "counter", dict(start=0, end=5, seconds=1))
-        self.assertTrue(self.js("!$('toolsToggle') && !$('toolShelf') && !!$('shareNames')"))
+        self.assertTrue(self.js("!$('toolsToggle') && !$('toolShelf') && !$('shareNames')"))
         click = "$('jobs').querySelector('button.accent').click()"
         with mock.patch("pages.manual_chat.tool_jobs.run_resolve", return_value="Added.") as run:
             for case in ("switch", "revoke", "apply"):
@@ -185,6 +185,78 @@ class ScrollTests(unittest.TestCase):
         self.assertIs(subtitles.run_automation_step.call_args.args[1]["replace"], False)
         self.assertFalse(page._sending)
 
+    def test_worker_streams_public_summary_with_answer_streaming_off(self):
+        import threading
+        from pages.manual_chat import llm
+        from pages.manual_chat.agent import ManualAgent
+
+        page = self.page
+        page._retriever = mock.Mock(tier="hybrid", bundle_dir=None)
+        page.settings["stream_answers"] = False
+        self.js("$('showThinking').click()")
+        self.settle()
+        client = llm.LLMClient(llm.PROVIDER_OPENROUTER, "fake", "sample")
+        agent = ManualAgent(page._retriever, client, registry=[], allow_reads=False)
+        finish = threading.Event()
+
+        def chunks(*args):
+            yield dict(choices=[dict(delta=dict(reasoning_details=[
+                dict(type="reasoning.summary", summary="Checking timing")]))])
+            finish.wait(5)
+            yield dict(choices=[dict(delta=dict(content="Finished"))])
+
+        with mock.patch.object(page, "_build_agent", return_value=agent), \
+                mock.patch.object(llm, "_NO_STREAM", set()), mock.patch.object(llm, "_stream", chunks):
+            page._ask("Check timing", [], [], [])
+            worker = page._worker
+            try:
+                deadline = time.monotonic() + 3
+                while not page._preview and time.monotonic() < deadline:
+                    self.settle(50)
+                self.settle()
+                self.assertEqual(self.js("$('thinkingPreview').textContent"), "Checking timing")
+                self.assertFalse(self.js("$('thinking').hidden"))
+            finally:
+                finish.set()
+                worker.wait(5000)
+                self.settle()
+        self.assertEqual(page.chats.blocks[-1]["body"], "Finished")
+        self.assertNotIn("Checking timing", str(page.chats.blocks))
+        self.assertFalse(self.js("$('thinkingPreview').textContent"))
+
+    def test_live_summary_is_optional_plain_text_and_clears(self):
+        page = self.page
+        self.assertFalse(self.js("$('showThinking').checked"))
+        page.on_workspace_option(dict(key="show_thinking", value="yes"))
+        self.assertFalse(page.settings["show_thinking"])
+        self.js("$('showThinking').click()")
+        self.settle()
+        self.assertTrue(page.settings["show_thinking"])
+        page._set_sending(True)
+        page._on_progress("Reading Fusion connections…")
+        page._on_progress("Thinking (step 2)…")
+        self.settle()
+        self.assertIn("Fusion", self.js("$('thinkingPreview').textContent"))
+        page._on_summary("Checking ")
+        page._on_summary("<b>timing</b>")
+        self.settle()
+        self.assertEqual(self.js("$('thinkingPreview').textContent"), "Checking <b>timing</b>")
+        self.assertFalse(self.js("!!$('thinkingPreview').querySelector('b')"))
+        self.assertFalse(self.js("$('messages').textContent.includes('timing')"))
+        self.assertFalse(page._draft)
+        self.js("$('showThinking').click()")
+        self.settle()
+        page._on_summary("Late event")
+        self.assertFalse(page._preview)
+        self.assertTrue(self.js("$('thinkingPreview').hidden"))
+        self.js("$('showThinking').click()")
+        self.settle()
+        page._on_summary("Pending update")
+        page._set_sending(False)
+        self.settle()
+        self.assertFalse(page._preview_timer.isActive())
+        self.assertFalse(self.js("$('thinkingPreview').textContent"))
+
     def test_live_inspector_moves_the_same_preview_and_keeps_typed_text(self):
         from pages.manual_chat.edit_tools import Draft
         from pages.buddy_edit import grade
@@ -204,9 +276,36 @@ class ScrollTests(unittest.TestCase):
             self.js("$('inlineChat').click()")
             self.settle()
             self.assertTrue(self.js("transcript.contains(oldCard) && $('inspector').hidden"))
-        self.js("$('longTasks').click()")
-        self.settle()
-        self.assertTrue(page.settings["long_tasks"])
+        self.assertTrue(self.js("!$('longTasks') && !$('taskHint')"))
+
+    def test_effect_card_requires_its_own_confirmation(self):
+        from pages.manual_chat.edit_tools import Draft
+        from pages.buddy_edit import fusion_effects
+        page = self.page
+        page.settings["allow_project_writes"] = True
+        page.host.ensure_connected = mock.Mock()
+        scene = mock.Mock()
+        scene.graph.label = "Sample comp"
+        scene.branches = [mock.Mock(label="Title to Merge")]
+        plan = dict(connection=0, effects=[dict(type="SoftGlow", controls=[dict(control="Gain", value=1.25)])])
+        draft = Draft("effects", plan, scene)
+        with mock.patch.object(fusion_effects, "review", return_value=scene), \
+                mock.patch("pages.manual_chat.edit_card.confirm", side_effect=[False, True]) as confirm, \
+                mock.patch.object(fusion_effects, "apply", return_value=[("Glow1", "SoftGlow")]) as apply:
+            page._show_edits({"effects": draft})
+            self.settle()
+            self.assertIn("Title to Merge", self.js("$('editCards').innerText"))
+            self.assertIn("Gain = 1.25", self.js("$('editCards').innerText"))
+            click = "document.querySelector('[data-kind=effects] [data-op=review]').click()"
+            self.js(click)
+            self.settle()
+            confirm.assert_called_once()
+            apply.assert_not_called()
+            self.js(click)
+            self.settle()
+            apply.assert_called_once()
+            self.assertNotIn("effects", page._edit_cards)
+            self.assertFalse(self.js("!!document.querySelector('[data-kind=effects]')"))
 
     def test_node_edit_is_bound_to_local_confirmation(self):
         from pages.manual_chat.edit_tools import Draft
@@ -235,62 +334,89 @@ class ScrollTests(unittest.TestCase):
             self.js(click)
             self.settle()
             apply.assert_called_once()
-            self.assertTrue(self.js("!!document.querySelector('[data-kind=nodes] [data-op=dismiss]')"))
+            self.assertNotIn("nodes", page._edit_cards)
+            self.assertFalse(self.js("!!document.querySelector('[data-kind=nodes]')"))
             self.assertFalse(page._sending)
             self.assertIsNotNone(page._fusion_focus)
             page.on_new_chat(None)
             self.assertIsNone(page._fusion_focus)
 
-    def test_dismiss_finished_edits_while_streaming(self):
+    def test_existing_controls_and_new_graph_have_one_review_in_either_order(self):
         from pages.manual_chat.edit_tools import Draft
-        from pages.buddy_edit import grade
+        from pages.buddy_edit import fusion_graph
         page = self.page
         page.settings["allow_project_writes"] = True
-        page._show_edits({"motion": Draft("motion", []), "color": Draft("color", grade.NEUTRAL)})
-        motion = page._edit_cards["motion"]
-        color = page._edit_cards["color"]
-        motion.note = "Motion added."
-        motion.web_ready()
+        page.host.ensure_connected = mock.Mock()
+        scene = mock.Mock()
+        scene.graph.label = "Sample"
+        scene.key.return_value = ("Beam", "EllipseMask")
+        scene.details = {0: {"editable": {"Level": {"value": 1}}}}
+        controls = Draft("nodes", [dict(node=0, control="Level", value=0)], scene)
+        graph = Draft("graph", dict(target="branch", nodes=[dict(type="Background")]), scene)
+        with mock.patch.object(fusion_graph, "review", return_value=scene), \
+                mock.patch.object(fusion_graph, "apply", return_value=[]) as apply, \
+                mock.patch("pages.manual_chat.edit_card.confirm", side_effect=[False, True]) as confirm:
+            for order in ((controls, graph), (graph, controls)):
+                page._show_edits({d.kind: d for d in order})
+                self.settle()
+                self.assertEqual(list(page._edit_cards), ["graph"])
+                self.assertEqual(page._pending_edits(), {"nodes": controls, "graph": graph})
+                self.assertEqual(self.js("document.querySelectorAll('#editCards [data-op=review]').length"), 1)
+                for label in ("Beam", "Background"):
+                    self.assertIn(label, self.js("$('editCards').innerText"))
+                self.js("document.querySelector('#editCards [data-op=review]').click()")
+                self.settle()
+                if order[0] is controls:
+                    apply.assert_not_called()
+                    self.assertIn("graph", page._edit_cards)
+            apply.assert_called_once()
+            self.assertEqual(apply.call_args.args[-1], controls.plan)
+            self.assertIn("Beam", confirm.call_args.args[2])
+            self.assertIn("Background", confirm.call_args.args[2])
+            self.assertFalse(page._edit_cards)
+        page._show_edits({"nodes": controls})
+        page._show_edits({"graph": graph})
+        self.assertEqual(set(page._edit_cards), {"nodes", "graph"})
+        page._show_edits({"nodes": controls, "graph": Draft("graph", graph.plan, mock.Mock())})
+        self.assertEqual(set(page._edit_cards), {"nodes", "graph"})
+
+    def test_completed_drawing_clears_while_other_drafts_and_errors_remain(self):
+        from pages.manual_chat.edit_tools import Draft
+        from pages.buddy_edit import grade, vectors
+        page = self.page
+        page.settings["allow_project_writes"] = True
+        artwork = dict(background="#123456", layers=[dict(name="Disk", fill="#ffffff",
+                                                          ellipse=[80, 80, 18, 18])])
+        draft = Draft("vectors", [vectors.step_for(artwork)])
+        page._show_edits({"vectors": draft, "color": Draft("color", grade.NEUTRAL)})
+        card = page._edit_cards["vectors"]
+        page._editing = True
+        card._finish_live("Finished", success=True)
+        self.settle()
+        self.assertTrue(page._built_artwork)
+        self.assertNotIn("vectors", page._edit_cards)
+        self.assertIn("color", page._edit_cards)
+        self.assertFalse(self.js("!!document.querySelector('[data-kind=vectors]')"))
+        self.assertFalse(page._editing)
+        self.js("$('inspectorToggle').click()")
+        page._show_edits({"vectors": draft})
+        other = page._edit_cards["vectors"]
+        other.build = mock.Mock(done=1)
+        other._finish_live("Partial build failed")
         page._set_sending(True)
         self.settle()
-        dismiss = "document.querySelector('[data-kind=motion] .shelfHead button')"
-        self.assertFalse(self.js(dismiss + ".disabled"))
-        self.assertTrue(self.js("document.querySelector('[data-kind=color] [data-op=discard]').disabled"))
-        self.assertTrue(self.js("document.querySelector('[data-kind=color] [data-op=review]').disabled"))
-        for op in ("discard", "dismiss"):
-            page.on_chat_edit(dict(kind="color", id=color.serial, op=op))
-        self.assertIs(page._edit_cards["color"], color)
-        self.js(dismiss + ".click()")
+        self.assertFalse(other.draft)
+        self.assertIn("Partial build failed", self.js("$('inspector').innerText"))
+        page.on_chat_edit(dict(kind="vectors", id=card.serial, op="dismiss"))
+        self.assertIs(page._edit_cards["vectors"], other)
+        self.js("document.querySelector('[data-kind=vectors] [data-op=dismiss]').click()")
         self.settle()
-        self.assertNotIn("motion", page._edit_cards)
-        self.assertFalse(self.js("!!document.querySelector('[data-kind=motion]')"))
-        self.assertTrue(page._sending)
-        self.assertTrue(self.js("sending"))
-
-        # A later result in the inspector survives a delayed click on the old one.
-        self.js("$('inspectorToggle').click()")
-        page._show_edits({"motion": Draft("motion", [])})
-        replacement = page._edit_cards["motion"]
-        stale = dict(kind="motion", id=motion.serial, op="dismiss")
-        page.on_chat_edit(stale)
-        self.assertIs(page._edit_cards["motion"], replacement)
-        replacement.busy = "Working"
-        replacement.web_ready()
-        self.settle()
-        self.assertTrue(self.js(dismiss + ".disabled"))
-        page.on_chat_edit(dict(stale, id=replacement.serial))
-        self.assertIs(page._edit_cards["motion"], replacement)
-        replacement.busy = ""
-        replacement.web_ready()
-        self.settle()
-        self.assertTrue(self.js("$('inspector').contains(" + dismiss + ")"))
-        self.js(dismiss + ".click()")
-        self.settle()
-        self.assertNotIn("motion", page._edit_cards)
+        self.assertNotIn("vectors", page._edit_cards)
+        self.assertIn("color", page._edit_cards)
         self.assertTrue(page._sending)
         page._set_sending(False)
-        self.settle()
-        self.assertFalse(self.js("document.querySelector('[data-kind=color] [data-op=review]').disabled"))
+        page.on_new_chat(None)
+        self.assertFalse(page._built_artwork)
 
     def test_close_finished_job_while_streaming_keeps_pending_job(self):
         from pages.manual_chat import operations as ops

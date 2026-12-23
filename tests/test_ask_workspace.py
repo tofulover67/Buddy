@@ -88,21 +88,85 @@ class WorkspaceAgentTests(unittest.TestCase):
         agent._dispatch(call("vectors", {"layers": []}), result)
         self.assertFalse(result.edits)
 
-    def test_more_than_twenty_steps_only_in_extended_mode(self):
-        for extended in (False, True):
-            client = Mock()
-            client.chat.side_effect = [Reply(tool_calls=[ToolCall(str(i), "describe_tool",
-                                       dict(tool_id=str(i)))]) for i in range(23)] + [Reply(content="Done")]
-            result = ManualAgent(None, client, long_tasks=extended).ask("Check tools.")
-            if extended:
-                self.assertEqual(result.answer, "Done")
-            else:
-                self.assertIn("tool steps", result.error)
+    def test_timed_artwork_in_two_calls_with_only_numeric_timing(self):
+        client, connect = Mock(), Mock()
+        guide = ToolCall("g", "edit_guide", dict(kind="vectors", use_comp_timing=True))
+        art = dict(background="#123456", layers=[dict(name="Disk", fill="#ffffff",
+            ellipse=[80, 80, 18, 18], pivot=[80, 80], keys=[[0,0,0,0,1,1],[95,70,0,0,1,1]])])
+        client.chat.side_effect = [Reply(tool_calls=[guide]), Reply(tool_calls=[call("vectors", art)]),
+                                   Reply(content="Review draft.")]
+        agent = ManualAgent(None, client, connect, registry(), allow_reads=True)
+        graph = SimpleNamespace(last=95, fps=23.976, label="Private comp")
+        with patch.object(motion, "scan", return_value=graph) as scan:
+            result = agent.ask("Draw a scene for the duration of the composition.")
+        scan.assert_called_once_with(connect.return_value, allow_empty=True)
+        self.assertFalse(result.error)
+        self.assertEqual(result.edits["vectors"].timing, (95, 23.976))
+        messages = client.chat.call_args.args[1]
+        response = next(m["content"] for m in messages if m["role"] == "tool")
+        self.assertIn("96 frames at 23.976 fps", response)
+        self.assertNotIn("Private comp", response)
+        self.assertNotIn("through 149", response)
+        art["layers"][0]["keys"][-1][0] = 96
+        with self.assertRaisesRegex(ValueError, "through 95"):
+            agent.editor.validate(call("vectors", art).arguments)
+        agent.editor.reset("Another question")
+        self.assertEqual(agent.editor.timing, ())
+
+    def test_only_unapplied_previews_can_be_revised_as_drawings(self):
+        from pages.manual_chat.edit_tools import EditTools
+        art = dict(background="#123456", layers=[dict(name="Disk", fill="#ffffff", ellipse=[80,80,18,18])])
+        args = call("vectors", art).arguments
+        draft = EditTools().validate(args)
+        pending = EditTools({"vectors": draft})
+        pending.reset("Only change the disk in the draft.")
+        self.assertIn("Unapplied draft", pending.guide("vectors", {}))
+        self.assertEqual(pending.validate(args), draft)
+        applied = EditTools()
+        applied.built_artwork = True
+        applied.reset("Give it a brighter rim.")
+        with self.assertRaisesRegex(ValueError, "inspect_fusion"):
+            applied.guide("vectors", {})
+        with self.assertRaisesRegex(ValueError, "inspect_fusion"):
+            applied.validate(args)
+        applied.reset("Create a new scene with a disk.")
+        self.assertEqual(applied.validate(args), draft)
+
+    def test_timing_does_not_bypass_read_consent(self):
+        client, connect = Mock(), Mock()
+        guide = ToolCall("g", "edit_guide", dict(kind="vectors", use_comp_timing=True))
+        client.chat.return_value = Reply(tool_calls=[guide])
+        agent = ManualAgent(None, client, connect, registry(), allow_reads=False)
+        result = agent.ask("Use the comp timing.")
+        self.assertTrue(result.error)
+        self.assertFalse(result.paused)
+        self.assertEqual(agent._dispatch(guide, result), agent.NOT_ALLOWED_TO_READ)
+        connect.assert_not_called()
+
+    def test_paused_turn_retains_only_validated_drafts_for_review(self):
+        client = Mock()
+        client.chat.side_effect = [Reply(tool_calls=[call("color", grade.NEUTRAL)]),
+                                   Reply(tool_calls=[call("color", {})] * 5),
+                                   Reply(tool_calls=[call("color", {})])]
+        result = ManualAgent(None, client, registry=registry()).ask("Adjust contrast.")
+        self.assertTrue(result.paused)
+        self.assertIn("color", result.edits)
+        self.assertIn("available for review", result.error)
+        self.assertEqual(len(result.tool_log), 5)
+        self.assertIn("(failed)", result.tool_log[-1])
+
+    def test_distinct_calls_keep_going_by_default(self):
+        client = Mock()
+        client.chat.side_effect = [Reply(tool_calls=[ToolCall(str(i), "describe_tool",
+                                   dict(tool_id=str(i)))]) for i in range(50)] + [Reply(content="Done")]
+        result = ManualAgent(None, client).ask("Check tools.")
+        self.assertEqual(result.answer, "Done")
+        self.assertEqual(len(result.tool_log), 50)
 
     def test_repeated_results_pause_and_stop_is_honored(self):
         client = Mock()
         client.chat.return_value = Reply(tool_calls=[ToolCall("a", "describe_tool", dict(tool_id="audit"))])
-        agent = ManualAgent(None, client, long_tasks=True)
+        agent = ManualAgent(None, client)
         self.assertIn("same result", agent.ask("Check audit.").error)
         self.assertEqual(client.chat.call_count, 4)
         self.assertTrue(agent.ask("Stop", cancelled=lambda: True).cancelled)

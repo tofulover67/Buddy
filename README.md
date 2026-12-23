@@ -539,16 +539,52 @@ The model can request tools from the list Buddy supplies for this turn.
 Buddy checks each name and its arguments before dispatch, including streamed
 calls. Cloud project reads require permission for the destination. Buddy
 treats local and local network endpoints as trusted for project reads.
+When inspecting an open Fusion comp, Buddy includes visible node names by
+default. Cloud models receive those names with the inspected graph. Turn off
+**Share Fusion node names automatically** in Settings > AI > Chat assistant
+to use anonymous node indices. For static polygon masks that Resolve cannot
+read directly, Buddy measures a temporary local comp export and removes it.
+The export and viewer images are never sent by this inspection.
+
 Project changes remain drafts or proposals until you review and apply them. Chat has no tool
 for running arbitrary scripts or fetching a model-supplied URL.
 
-Each tool call counts towards the budget, including calls grouped in one
-response. **Long tasks** allows more calls with time, repetition and context
-limits. **Stop** cancels the request.
+Ask about a Fusion node by name, abbreviation or task. The local reference
+pairs practical tips with selected pages from the installed manual. The node
+list is independent of permissions. In the Windows preview, Ask Buddy can
+build and animate native Fusion graphs, connect free inputs on existing nodes,
+overlay a scene, or insert up to eight compatible effects on one connection.
+Review the wire, order and values before applying. See [Fusion node support](docs/buddy_edit.md#fusion-node-support).
+
+In the Windows preview, ask “Organize my Fusion nodes into colored groups.”
+Buddy uses the wiring to arrange ungrouped branches in any open Fusion comp,
+including work made outside Buddy. Review the groups and apply once to add
+colored underlays and move nodes in the flow. Existing frames, locked nodes,
+connections, settings and animation stay in place. Buddy checks the layout
+again before applying and saves a local backup. Use Undo to revert the layout.
+
+For edits to existing artwork, Ask Buddy can inspect a layer and add a new
+detail above or behind its foreground. Review the named connection before
+applying. When a reply includes control edits and graph additions from the same
+Fusion scan, Buddy reviews and applies them together with a single backup and
+Undo group. If either part has gone stale, request a fresh draft. An applied drawing
+leaves the draft list so the next request can work on the live comp. Successful
+edit cards clear automatically. Keep an eye on any errors or partial builds.
+
+Ask Buddy has no fixed tool-call count. Longer runs may cost more.
+**Stop** cancels a request. Buddy pauses tool use after 15 minutes, repeated
+identical results or too much tool data. If it pauses after validating an
+edit, you can still review the draft. Nothing is applied automatically.
 
 When connecting a custom server, check its own tools and privacy settings.
 Buddy controls what runs through Buddy. It cannot disable tools an independent
 server runs internally.
+
+**Show thinking summaries** above the message box is off by default. Turn it
+on before sending to see public model summaries where supported. All providers
+can show recent tool activity, and models that use tools can send short status
+updates. These may use extra tokens. The preview disappears when the reply
+ends or you switch it off. Buddy keeps it out of saved chats and exports.
 
 An answer appears as it is written (`llm.py` streams; a server that can't is
 asked the ordinary way, and Settings > AI has the switch). **Stop**, or Esc,

@@ -1077,8 +1077,16 @@ class ViewTests(unittest.TestCase):
         self.js(f"document.querySelector({self.json.dumps(selector)}).click(); return true;")
 
     def slide(self, state, key, value):
+        before = len(self.sent("answers"))
         self.js(f"const n = document.querySelector('[data-state={state}] [data-answer={key}]'); n.value = '{value}';"
                 " n.dispatchEvent(new Event('input')); return true;")
+
+        # Wait for the debounced event, including on a busy offscreen renderer.
+        for _ in range(100):
+            if len(self.sent("answers")) > before:
+                return
+            self.wait(30)
+        self.fail(f"No answer for {state}.{key}")
 
     def look(self, eid, f=None):
         return self.js(f"return interactionsView.lookOf({self.json.dumps(eid)}{'' if f is None else f', {f}'});")
@@ -1120,7 +1128,6 @@ class ViewTests(unittest.TestCase):
         self.assertEqual(values, [self.spec["answers"][s][k] for s in M.STATES for k in M.ANSWER_KEYS])
         # Nothing picked: everyone's.
         self.slide("press", "lift", 3)
-        self.wait(120)
         self.assertEqual(self.sent(), [["answers", {"id": "", "state": "press", "key": "lift", "value": 3}]])
         self.forget()
         # Picked, Only this shape gives it its own (starting as everyone's) ...
@@ -1135,7 +1142,6 @@ class ViewTests(unittest.TestCase):
         self.show(mine)
         self.assertEqual(self.js("return document.getElementById('own-states').checked;"), True)
         self.slide("hover", "outline", 40)
-        self.wait(120)
         self.assertEqual(self.sent(), [["answers", {"id": "e3", "state": "hover", "key": "outline", "value": 40}]])
         self.forget()
         self.js("const c = document.getElementById('own-states'); c.checked = false; c.dispatchEvent(new Event('change'));"
@@ -1155,7 +1161,6 @@ class ViewTests(unittest.TestCase):
         self.js("const s = document.getElementById('scrub'); s.value = '60'; s.dispatchEvent(new Event('input')); return true;")
         self.assertEqual(self.js("return interactionsView.info();")["frame"], 60)
         self.slide("hover", "grow", 20)
-        self.wait(120)
         self.show(M.with_answers(self.spec, "", "hover", "grow", 20))
         self.wait(200)
         info = self.js("return interactionsView.info();")

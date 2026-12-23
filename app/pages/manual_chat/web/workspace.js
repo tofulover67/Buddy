@@ -23,22 +23,18 @@
         send("workspace_option", {key: "chat_inspector", value: !pane.hidden});
     };
     $("inlineChat").onclick = () => toggle.click();
-    $("longTasks").onchange = () => {
-        $("taskHint").hidden = !$("longTasks").checked;
-        send("workspace_option", {key: "long_tasks", value: $("longTasks").checked});
-    };
-    Buddy.on("transcript", () => { $("shareNames").checked = false; });
 
+    $("showThinking").onchange = () => {
+        const value = $("showThinking").checked;
+        if (!value) showPreview("");
+        send("workspace_option", {key: "show_thinking", value});
+    };
     Buddy.on("workspace", state => {
         layout(state.inspector);
-        $("shareOption").hidden = !state.fusion;
-        $("longTasks").checked = state.extended;
-        $("taskHint").hidden = !state.extended;
+        $("showThinking").checked = state.show_thinking === true;
     });
     Buddy.on("controls", c => {
         for (const b of $("jobs").querySelectorAll("[data-lock]")) b.disabled = c.sending;
-        $("longTasks").disabled = c.sending;
-        $("shareNames").disabled = c.sending;
         for (const card of cards.values()) card.lock(c.sending);
     });
 
@@ -103,7 +99,7 @@
                 if (document.hidden || !canvas.isConnected) return stop();
                 range.value = (Number(range.value) + 1) % (state.last + 1);
                 render();
-            }, 1000 / 30);
+            }, 1000 / (state.fps || 30));
         };
         range.oninput = () => { stop(); render(); };
         box.append(canvas);
@@ -112,20 +108,80 @@
         return stop;
     }
 
-    const titles = {color: "Color grade", fusion: "Fusion edit", vectors: "Vector design", motion: "Fusion motion", nodes: "Fusion nodes"};
+    const titles = {color: "Color grade", fusion: "Fusion edit", vectors: "Vector design", motion: "Fusion motion", nodes: "Fusion nodes", graph: "Build Fusion graph", layout: "Organize Fusion nodes", effects: "Insert Fusion effects"};
     const safety = {
         color: "New local version. Your original grade stays available.",
         fusion: "Separate branch. MediaOut stays connected to the original.",
         vectors: "Build editable layers in Fusion after confirmation.",
+        layout: "Layout only. Node connections, controls and animation stay unchanged.",
+        graph: "Review the new nodes and connections before applying. Existing animation stays protected.",
+        effects: "Insert on the reviewed connection. Existing nodes and animation stay in place.",
         nodes: "Changes affect every use of these nodes. Existing animation stays protected.",
         motion: "Add new Transforms and keep existing animation."
     };
+    // Diagram of the actual draft. Expand a section to inspect it at a larger scale.
+    function flowMap(state, list) {
+        const {frames, nodes, lines} = state.flowMap;
+        const canvas = el("canvas.flowMap", {width: 1400, "aria-label": "Proposed Fusion node layout"});
+        const ctx = canvas.getContext("2d");
+        const aspect = 110 / 33;
+        function draw(index) {
+            const area = index < 0 ? frames : [frames[index]];
+            let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+            for (const [x, y, w, h] of area) {
+                left = Math.min(left, x);
+                top = Math.min(top, y);
+                right = Math.max(right, x+w);
+                bottom = Math.max(bottom, y+h);
+            }
+            const width = (right-left)*aspect, height = bottom-top;
+            canvas.height = Math.round(Math.max(240, Math.min(520, canvas.width*height/width+32)));
+            const scale = Math.min((canvas.width-40)/width, (canvas.height-40)/height);
+            const sx = scale*aspect;
+            const X = x => (canvas.width-width*scale)/2 + (x-left)*sx;
+            const Y = y => (canvas.height-height*scale)/2 + (y-top)*scale;
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(X(left)-3, Y(top)-3, width*scale+6, height*scale+6);
+            ctx.clip();
+            frames.forEach(([x, y, w, h], i) => {
+                const rgb = state.groups[i].rgb.join(",");
+                ctx.fillStyle = "rgba(" + rgb + ",0.23)";
+                ctx.strokeStyle = "rgb(" + rgb + ")";
+                ctx.lineWidth = 2;
+                ctx.fillRect(X(x), Y(y), sx*w, scale*h);
+                ctx.strokeRect(X(x), Y(y), sx*w, scale*h);
+            });
+            ctx.lineWidth = Math.max(1.2, Math.min(4, scale*.11));
+            ctx.strokeStyle = "#a8bbcf";
+            ctx.beginPath();
+            for (const [x, y, u, v] of lines) {
+                ctx.moveTo(X(x), Y(y));
+                ctx.lineTo(X(u), Y(v));
+            }
+            ctx.stroke();
+            const w = Math.max(4, sx*.8), h = Math.max(3, scale*.72);
+            ctx.fillStyle = "#f5f6fa";
+            for (const [x, y] of nodes) ctx.fillRect(X(x)-w/2, Y(y)-h/2, w, h);
+            ctx.restore();
+        }
+        const details = [...list.querySelectorAll("details")];
+        details.forEach((item, i) => item.addEventListener("toggle", () => {
+            if (item.open) {
+                for (const other of details) if (other !== item) other.open = false;
+                draw(i);
+            } else if (!details.some(d => d.open)) draw(-1);
+        }));
+        draw(-1);
+        return canvas;
+    }
+
     function display(s) {
         const box = el("article.card.editCard", {dataset: {kind: s.kind}});
         const issue = (op, value) => send("chat_edit", {kind: s.kind, id: s.id, op, value});
         const button = (text, op, accent = false) => el("button.btn" + (accent ? ".accent" : ""),
             {text, dataset: {op}, onclick: () => issue(op)});
-        box.append(el("div.shelfHead", {}, [icon("spark"), el("strong", {text: titles[s.kind]}),
+        box.append(el("div.shelfHead", {}, [icon("spark"), el("strong", {text: s.combined ? titles.fusion : titles[s.kind]}),
             el("div.spacer"), s.rows.length ? button("Discard", "discard") : button("Dismiss", "dismiss")]));
         const stop = s.scene ? animation(s, box) : () => {};
         if (s.rows.length) {
@@ -150,8 +206,24 @@
                 }
                 box.append(actions);
             }
-            box.append(el("ol", {}, s.rows.map(row => el("li", {text: row, translate: "no"}))));
-            box.append(el("div.small.muted", {text: safety[s.kind]}));
+            if (s.kind === "layout") {
+                const list = el("div.flowGroups", {});
+                for (const group of s.groups) {
+                    const dot = el("span.flowColor", {});
+                    dot.style.backgroundColor = "rgb(" + group.rgb.join(",") + ")";
+                    const count = group.nodes.length;
+                    list.append(el("details", {}, [
+                        el("summary", {}, [dot, el("strong", {text: group.name, translate: "no"}),
+                            el("span.small.muted", {text: count === 1 ? "1 node" : count + " nodes"})]),
+                        el("div.small", {text: group.nodes.join(" · "), translate: "no"})
+                    ]));
+                }
+                box.append(el("div", {text: s.rows[0]}), flowMap(s, list),
+                    el("div.small.muted", {text: "Expand a group to zoom in. Collapse it to see the full layout."}), list);
+            } else {
+                box.append(el("ol", {}, s.rows.map(row => el("li", {text: row, translate: "no"}))));
+            }
+            box.append(el("div.small.muted", {text: s.combined ? safety.nodes : safety[s.kind]}));
         }
         box.append(el("div.feedback", {role: "status", text: s.busy || s.note || "", translate: "no"}));
         if (s.building) box.append(button("Stop", "stop"));

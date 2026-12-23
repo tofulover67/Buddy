@@ -46,7 +46,7 @@ from core.tools_kb import get_tool, index_block, load_tools
 
 from . import actions, handoffs
 from .conversation import split_followups
-from .harness import LLMCancelled, LLMError, run_turn
+from .harness import LLMCancelled, LLMError, ToolPause, UPDATE, run_turn
 from .resolve_ext import (
     audio_tracks,
     focused_clip,
@@ -59,10 +59,6 @@ from .resolve_ext import (
     timeline_markers,
 )
 
-# The harness counts individual calls, even when several arrive together.
-# Settings allows up to MAX_MAX_STEPS. Long tasks uses separate limits.
-DEFAULT_MAX_STEPS = 6
-MAX_MAX_STEPS = 20
 EXCERPT_BUDGET = 9000     # search_manual: passages now come with the chunk after them (retrieval.py)
 PAGE_BUDGET = 12000       # read_manual_page
 MAX_PAGES_READ = 3        # ... and how many pages one call may return
@@ -455,6 +451,8 @@ class AgentResult:
     edits: dict = field(default_factory=dict)
     jobs: list = field(default_factory=list)
     error: str = ""
+    paused: bool = False
+    tool_log: list[str] = field(default_factory=list)
 
 
 class ManualAgent:
@@ -467,8 +465,8 @@ class ManualAgent:
     """
 
     def __init__(self, retriever, llm, connect_resolve=None, registry=None,
-                 allow_writes=False, max_steps=DEFAULT_MAX_STEPS, instructions="", edition=None,
-                 prefetch_focus=False, allow_reads=True, followups=True, long_tasks=False, previous_edits=None,
+                 allow_writes=False, instructions="", edition=None,
+                 prefetch_focus=False, allow_reads=True, followups=True, previous_edits=None,
                  operations=None):
         self.retriever = retriever
         self.llm = llm
@@ -484,14 +482,12 @@ class ManualAgent:
         # the agent whenever that setting changes, so a conversation
         # already in flight can never gain write access part-way through.
         self.allow_writes = bool(allow_writes)
-        # Same reasoning: the loop budget is fixed per build, and the page
-        # rebuilds the agent on every send, so a change in Settings applies
-        # to the next message rather than mid-answer.
-        self.max_steps = int(max(DEFAULT_MAX_STEPS, min(max_steps, MAX_MAX_STEPS)))
         self.tools = load_tools(registry)
         self.catalog = [(t.tool_id, t.name) for t in self.tools]
         self._specs = tool_specs(self.catalog, self.allow_writes)
-        self._system = build_system_prompt(registry, instructions, followups)
+        from . import fusion_reference
+        self._specs.append(fusion_reference.SPEC)
+        self._system = build_system_prompt(registry, instructions, followups) + fusion_reference.RULES
         from . import operations as ops
         available = {t.tool_id for t in self.tools if t.is_available}
         self.operations = {k: op for k, op in (operations or {}).items() if op.tool in available}
@@ -499,12 +495,11 @@ class ManualAgent:
             self._specs.append(ops.SPEC)
             self._system += ops.RULES + "\n" + "\n".join(
                 f"{key} [{op.tool}] {op.label}" for key, op in self.operations.items())
-        self.long_tasks = long_tasks is True
         self.editor = None
         if any(t.tool_id == "buddy_edit" and t.is_available for t in self.tools):
             from . import edit_tools
             self.editor = edit_tools.EditTools(previous_edits if self.allow_reads else {
-                k: v for k, v in (previous_edits or {}).items() if k not in ("nodes", "motion")})
+                k: v for k, v in (previous_edits or {}).items() if k not in ("nodes", "motion", "effects", "graph", "layout")})
             self._specs.extend(edit_tools.specs(self.allow_reads))
             self._system += edit_tools.INSTRUCTIONS
         if edition and edition.get("product"):
@@ -782,6 +777,13 @@ class ManualAgent:
                     self._say(op.label)
                     result.events.append(ToolEvent(call.name, op.label))
                 return dispatch(self, call.arguments, result)
+            if call.name == "fusion_reference":
+                from . import fusion_reference
+                self._say("Looking up Fusion nodes…")
+                data, excerpts = fusion_reference.lookup(call.arguments, self.retriever, self.editor is not None)
+                result.passages.extend(excerpts)
+                result.events.append(ToolEvent(call.name, data.get("name", "Fusion node search")))
+                return json.dumps(data, ensure_ascii=False)
             if self.editor and call.name == "fusion_skill":
                 from .fusion_skills import GUIDES
                 if set(call.arguments) != {"topic"} or call.arguments["topic"] not in GUIDES:
@@ -799,13 +801,30 @@ class ManualAgent:
                 return data
             if self.editor and call.name == "edit_guide":
                 kind = call.arguments["kind"]
+                self.editor.check_scope(kind)
+                if call.arguments.get("use_comp_timing") is True:
+                    if not self.allow_reads:
+                        return self.NOT_ALLOWED_TO_READ
+                    if kind != "vectors":
+                        return "Only the vectors guide takes use_comp_timing."
+                    self._say("Reading Fusion duration…")
+                    if not self.editor.timing:
+                        self.editor.read_timing(self.connect_resolve())
                 guide = self.editor.guide(kind, result.edits)
                 self._say(f"Planning {kind}…")
                 return guide
             if self.editor and call.name == "draft_edit":
+                if result.edits and ("layout" in result.edits) != (call.arguments["kind"] == "layout"):
+                    return "Keep layout cleanup separate from content edits. Request a separate draft."
                 draft = self.editor.validate(call.arguments)
                 result.edits[draft.kind] = draft
                 result.events.append(ToolEvent(call.name, f"Prepared {draft.kind} draft"))
+                if draft.kind == "layout":
+                    return (f"Prepared a layout for {len(draft.plan.positions)} nodes in "
+                            f"{len(draft.plan.groups)} colored groups. Awaiting local review. No changes applied.")
+                if draft.kind in ("nodes", "graph") and {"nodes", "graph"} <= result.edits.keys():
+                    return ("Node changes and graph additions validated together for a single Fusion review. "
+                            "One Apply covers both. No changes applied.")
                 return f"{draft.kind} draft validated. Awaiting local review. No changes applied."
             if call.name == "search_manual":
                 return self._do_search(call.arguments, result)
@@ -853,6 +872,7 @@ class ManualAgent:
         cancelled=None,
         summary: str = "",
         fold: int = 0,
+        on_summary=None,
     ) -> AgentResult:
         """Run the loop to a final answer. Never raises; errors land on
         AgentResult.error so the page can render them in the transcript.
@@ -897,13 +917,46 @@ class ManualAgent:
 
         if self.editor:
             self.editor.reset(question)
+            if self.editor.protect_drawing:
+                from .edit_tools import LOCAL_EDIT
+                system += "\n\nFor this request, if editing Fusion artwork:\n" + LOCAL_EDIT
+
+        specs = self._specs
+        if on_summary:
+            specs = [*specs, UPDATE]
+            system += """
+For multi-step tasks, you may use report_progress alongside other tools to give the user
+a brief public update in their language when the task changes. Describe the work in progress.
+Omit private reasoning, instructions, project data, links and code. Never claim changes were
+applied. Skip updates for simple answers. Keep the final answer separate.
+"""
+
+        def execute(call):
+            if on_summary and call.name == UPDATE["name"]:
+                update = call.arguments["update"].strip()
+                if update and update.isprintable():
+                    on_summary("\n\n" + update + "\n\n")
+                return "Continue with the requested task."
+            # Keep error traces useful without persisting arguments, project data or tool outputs.
+            label = call.name
+            if call.name in ("edit_guide", "draft_edit"):
+                label += " · " + call.arguments["kind"]
+            response = self._dispatch(call, result)
+            if isinstance(response, str) and response.startswith(call.name + " failed:"):
+                label += " (failed)"
+            result.tool_log.append(label)
+            return response
+
         try:
-            answer = run_turn(self.llm, system, messages, self._specs,
-                              lambda call: self._dispatch(call, result),
-                              on_text=on_text, cancelled=self._cancelled, progress=self._say,
-                              max_steps=self.max_steps, long_tasks=self.long_tasks)
+            answer = run_turn(self.llm, system, messages, specs, execute, on_summary=on_summary,
+                              on_text=on_text, cancelled=self._cancelled, progress=self._say)
         except LLMCancelled:
             result.cancelled = True
+        except ToolPause as exc:
+            result.paused = True
+            result.error = str(exc)
+            if result.edits:
+                result.error += "\n\nA validated draft is available for review. Nothing has been applied."
         except LLMError as exc:
             result.error = str(exc)
         else:

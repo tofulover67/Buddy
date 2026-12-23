@@ -235,6 +235,22 @@ class AnswerTests(unittest.TestCase):
         self.assertEqual((worker.question, worker.history), ("How do I add a window?", []))
         self.assertEqual([b["body"] for b in self.page.chats.blocks][1:], ["How do I add a window?"])
 
+    def test_old_budget_errors_use_normal_retry(self):
+        self.ask("New graphic")
+        self.page._on_done(AgentResult(error="Codex reached the tool-call budget. Try a narrower question."))
+        self.page.on_regenerate()
+        self.assertEqual(Worker.made[-1].question, "New graphic")
+
+    def test_pause_keeps_validated_drafts_but_other_errors_do_not(self):
+        for paused in (True, False):
+            self.ask()
+            result = AgentResult(error="Paused", paused=paused, edits={"vectors": object()},
+                                 tool_log=["edit_guide", "draft_edit"])
+            with mock.patch.object(self.page, "_show_edits") as show:
+                self.page._on_done(result)
+                self.assertEqual(show.called, paused)
+            self.assertEqual(self.page.chats.blocks[-1]["trace"], result.tool_log)
+
     def test_a_failed_question_can_be_tried_again(self):
         self.ask()
         self.page._on_done(AgentResult(error="Gemini: HTTP 503"))

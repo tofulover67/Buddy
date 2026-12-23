@@ -37,7 +37,7 @@ def events(server, name, args):
 
 
 class ProviderTests(unittest.TestCase):
-    def ask(self, provider, stream, name, args, *, allowed=False):
+    def ask(self, provider, stream, name, args, *, allowed=False, updates=None):
         client = llm.LLMClient(provider, "fake", "sample", base_url="https://chat.example.com/v1")
         retriever, connect = Mock(), Mock()
         retriever.search.return_value = []
@@ -53,9 +53,16 @@ class ProviderTests(unittest.TestCase):
                 else:
                     post.side_effect = replies
             with patch.object(agent, "_dispatch", wraps=agent._dispatch) as dispatch:
-                result = agent.ask("Explain markers", on_text=Mock() if stream else None)
+                result = agent.ask("Explain markers", on_text=Mock() if stream else None,
+                                   on_summary=updates.append if updates is not None else None)
         connect.assert_not_called()
-        if allowed:
+        if updates is not None and allowed:
+            self.assertEqual(result.answer, "Done", result.error)
+            self.assertEqual(result.tool_log, [])
+            self.assertEqual("".join(updates).strip(), args["update"])
+            dispatch.assert_not_called()
+            retriever.search.assert_not_called()
+        elif allowed:
             self.assertEqual(result.answer, "Done", result.error)
             dispatch.assert_called_once()
             retriever.search.assert_called_once()
@@ -63,6 +70,53 @@ class ProviderTests(unittest.TestCase):
             self.assertTrue(result.error)
             dispatch.assert_not_called()
             retriever.search.assert_not_called()
+
+    def test_every_provider_has_only_opt_in_display_updates(self):
+        for provider in config.PROVIDER_SPEC:
+            with self.subTest(provider=provider):
+                args = {"update": "Checking the frame range."}
+                self.ask(provider, True, "report_progress", args, allowed=True, updates=[])
+                self.ask(provider, True, "report_progress", args)
+                self.ask(provider, True, "report_progress", dict(args, apply=True), updates=[])
+                self.ask(provider, True, "report_progress", {"update": "x" * 161}, updates=[])
+
+    def test_optional_summary_rejection_keeps_gemini_streaming(self):
+        client = llm.LLMClient(llm.PROVIDER_GEMINI, "fake", "gemini-2.5-flash")
+        error = llm.LLMError("Thinking config is unsupported")
+        error.code = 400
+        updates = []
+        with patch.object(llm, "_stream") as chunks, patch.object(llm, "_NO_STREAM", set()):
+            chunks.side_effect = [error, iter([packet(llm.PROVIDER_GEMINI, True)])]
+            reply = client.chat("Guide", [], on_summary=updates.append)
+            self.assertEqual(reply.content, "Done")
+            self.assertFalse(updates)
+            first, second = chunks.call_args_list
+            self.assertIn("generationConfig", first.args[1])
+            self.assertNotIn("generationConfig", second.args[1])
+            self.assertFalse(llm._NO_STREAM)
+
+    def test_only_explicit_public_summaries_stream_separately(self):
+        for provider in (llm.PROVIDER_OPENROUTER, llm.PROVIDER_GEMINI, llm.PROVIDER_ANTHROPIC):
+            with self.subTest(provider=provider), patch.object(llm, "_stream") as chunks:
+                client = llm.LLMClient(provider, "fake", "gemini-2.5-flash")
+                updates, output = [], []
+                if provider == llm.PROVIDER_OPENROUTER:
+                    first = dict(choices=[dict(delta=dict(reasoning="ignored", reasoning_content="ignored",
+                        reasoning_details=[dict(type="reasoning.text", text="ignored"),
+                                           dict(type="reasoning.summary", summary="Checking timing")]))])
+                elif provider == llm.PROVIDER_GEMINI:
+                    first = dict(candidates=[dict(content=dict(parts=[
+                        dict(thought=True, text="Checking timing", thoughtSignature="ignored")]))])
+                else:
+                    first = dict(type="content_block_delta", delta=dict(type="thinking_delta", thinking="ignored"))
+                chunks.return_value = iter([first, packet(provider, True)])
+                reply = client.chat("Guide", [], on_text=output.append, on_summary=updates.append)
+                self.assertEqual(reply.content, "Done")
+                self.assertEqual(output, ["Done"])
+                self.assertEqual(updates, [] if provider == llm.PROVIDER_ANTHROPIC else ["Checking timing"])
+                if provider == llm.PROVIDER_GEMINI:
+                    config = chunks.call_args.args[1]["generationConfig"]
+                    self.assertIs(config["thinkingConfig"]["includeThoughts"], True)
 
     def test_every_provider_accepts_local_search_and_rejects_escalation(self):
         for provider in config.PROVIDER_SPEC:
@@ -190,11 +244,10 @@ class LoopTests(unittest.TestCase):
         self.read = llm.ToolCall("one", "project_state", {})
         self.execute = Mock(return_value="data")
 
-    def turn(self, *calls, budget=3):
+    def turn(self, *calls):
         self.client.chat.side_effect = [llm.Reply(tool_calls=list(calls)), llm.Reply(content="Done")]
         return harness.run_turn(self.client, "Guide", [], tool_specs([]), self.execute,
-                                on_text=None, cancelled=lambda: False, progress=Mock(),
-                                max_steps=budget, long_tasks=False)
+                                on_text=None, cancelled=lambda: False, progress=Mock())
 
     def test_reject_entire_batch_before_reading(self):
         for bad in (llm.ToolCall("two", "inspect_fusion", {}),
@@ -205,12 +258,19 @@ class LoopTests(unittest.TestCase):
                 self.turn(self.read, bad)
         self.execute.assert_not_called()
 
-    def test_limits_count_calls_and_allow_final_answer(self):
-        with self.assertRaisesRegex(llm.LLMError, "tool steps"):
-            self.turn(self.read, llm.ToolCall("two", "project_state", {}), budget=1)
+    def test_large_batch_of_distinct_calls_and_final_answer(self):
+        calls = [llm.ToolCall(str(i), "search_manual", {"query": f"topic {i}"}) for i in range(50)]
+        self.assertEqual(self.turn(*calls), "Done")
+        self.assertEqual(self.execute.call_count, len(calls))
+
+    def test_time_and_volume_safeguards(self):
+        with patch.object(harness.time, "monotonic", side_effect=[0, 901]):
+            with self.assertRaisesRegex(harness.ToolPause, "15 minutes"):
+                self.turn(self.read)
         self.execute.assert_not_called()
-        self.assertEqual(self.turn(self.read, budget=1), "Done")
-        self.execute.assert_called_once()
+        self.execute.return_value = "x" * 500001
+        with self.assertRaisesRegex(harness.ToolPause, "working context"):
+            self.turn(self.read)
 
     def test_nested_json_in_drafts_and_operations(self):
         from pages.manual_chat import edit_tools, operations

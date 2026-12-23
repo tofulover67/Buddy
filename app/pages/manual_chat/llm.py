@@ -60,6 +60,7 @@ import urllib.parse
 import urllib.request
 import uuid
 from dataclasses import dataclass, field
+from functools import partial
 
 from core import safe_http
 from .harness import CLIENT_TOOLS, INVALID, NATIVE, LLMCancelled, LLMError, ToolSet, arguments, decode_json
@@ -414,6 +415,17 @@ def _check_message(message):
         raise LLMError(INVALID)
 
 
+def _public_summaries(message, emit):
+    """OpenRouter-compatible summaries only. Ignore raw and encrypted fields."""
+    details = message.get("reasoning_details")
+    if isinstance(details, list):
+        for part in details:
+            if isinstance(part, dict) and part.get("type") == "reasoning.summary":
+                summary = part.get("summary")
+                if isinstance(summary, str) and summary:
+                    emit(summary)
+
+
 def _function(call):
     if not isinstance(call, dict) or call.get("type", "function") != "function" or call.get("namespace"):
         raise LLMError(NATIVE)
@@ -632,7 +644,7 @@ class LLMClient:
         return list_openai_models(self.base_url, self.api_key, timeout)
 
     def chat(self, system: str, messages: list[dict], tools: list[dict] | None = None,
-             on_text=None, cancelled=None, *, dispatch=None, budget=0) -> Reply:
+             on_text=None, cancelled=None, *, dispatch=None, on_summary=None) -> Reply:
         """One request. on_text(piece) is given the answer's prose as it
         arrives (streaming); without it the reply comes whole. cancelled()
         true while streaming stops it with LLMCancelled."""
@@ -654,15 +666,19 @@ class LLMClient:
         if self.provider == PROVIDER_CODEX:
             from . import codex
             callback = checked_dispatch if dispatch is not None else None
-            return finish(codex.chat(self, system, messages, tools, on_text, cancelled, callback, budget))
+            return finish(codex.chat(self, system, messages, tools, on_text, cancelled, callback, on_summary))
         if self.provider == PROVIDER_GEMINI:
             send = self._chat_gemini
         elif self.provider == PROVIDER_ANTHROPIC:
             send = self._chat_anthropic
         else:
             send = self._chat_openai        # every OpenAI-shaped provider
+        # A separate display stream, even if answer streaming is off.
+        stream_summary = on_summary and self.provider != PROVIDER_ANTHROPIC
+        if stream_summary:
+            send = partial(send, on_summary=on_summary)
         where = (self.provider, self.base_url, self.model)
-        if on_text is None or where in _NO_STREAM:
+        if (on_text is None and not stream_summary) or where in _NO_STREAM:
             return finish(send(system, messages, tools))
         said = []
         shown = ""              # what on_text has been given of this request's answer
@@ -672,6 +688,8 @@ class LLMClient:
             if not piece:
                 return
             said.append(piece)
+            if on_text is None:
+                return
             answer = without_thinking("".join(said), partial=True)
             if not answer.startswith(shown):
                 on_text(None)   # what was shown turned out to be the model's working
@@ -692,7 +710,7 @@ class LLMClient:
 
     # ------------------------------------------------------------- gemini
 
-    def _chat_gemini(self, system, messages, tools, on_text=None, cancelled=None) -> Reply:
+    def _chat_gemini(self, system, messages, tools, on_text=None, cancelled=None, on_summary=None) -> Reply:
         contents = []
         for m in messages:
             role = m.get("role")
@@ -738,6 +756,13 @@ class LLMClient:
         if tools:
             payload["tools"] = [{"function_declarations": tools}]
 
+        # Gemini's text models expose public thought summaries. Image
+        # models can put intermediate assets in these same parts.
+        summaries = (on_summary and re.match(r"^gemini-(?:2\.5|3(?:\.\d+)?)-", self.model)
+                     and "image" not in self.model)
+        if summaries:
+            payload["generationConfig"] = {"thinkingConfig": {"includeThoughts": True}}
+
         # A header, not ?key= in the address: addresses end up in proxy logs.
         headers = {"Content-Type": "application/json", "x-goog-api-key": self.api_key}
         reply = Reply()
@@ -756,7 +781,9 @@ class LLMClient:
                                                    "functionResponse", "toolCall", "toolResponse")):
                         raise LLMError(NATIVE)
                     if part.get("thought"):
-                        continue                # the model's working, not its answer
+                        if summaries and part["thought"] is True and isinstance(part.get("text"), str):
+                            on_summary(part["text"])
+                        continue
                     if part.get("text"):
                         reply.content += part["text"]
                         if on_text is not None:
@@ -774,14 +801,24 @@ class LLMClient:
                             )
                         )
 
-        if on_text is not None:
-            for event in _stream(GEMINI_STREAM_ENDPOINT.format(model=self.model), payload, headers, "Gemini",
-                                 self.timeout, cancelled):
-                if event.get("error"):
-                    raise LLMError(f"Gemini: {(event['error'] or {}).get('message') or 'the answer stopped.'}")
-                take(event)
-        else:
-            take(_post(GEMINI_ENDPOINT.format(model=self.model), payload, headers, "Gemini", self.timeout))
+        try:
+            if on_text is not None:
+                for event in _stream(GEMINI_STREAM_ENDPOINT.format(model=self.model), payload, headers, "Gemini",
+                                     self.timeout, cancelled):
+                    if event.get("error"):
+                        raise LLMError(f"Gemini: {(event['error'] or {}).get('message') or 'the answer stopped.'}")
+                    take(event)
+            else:
+                take(_post(GEMINI_ENDPOINT.format(model=self.model), payload, headers, "Gemini", self.timeout))
+        except LLMError as exc:
+            # Some variants reject this optional field. Retry just once before
+            # any output, without marking the whole model unable to stream.
+            if (summaries and not seen and exc.code in (400, 422)
+                    and re.search(r"thinking|include_?thoughts", str(exc), re.I)):
+                if cancelled and cancelled():
+                    raise LLMCancelled("Stopped.")
+                return self._chat_gemini(system, messages, tools, on_text, cancelled)
+            raise
         if not seen:
             raise LLMError(
                 f"Gemini returned no answer{f' ({blocked})' if blocked else ''}."
@@ -961,7 +998,7 @@ class LLMClient:
 
     # ------------------------------------------------------------- openai
 
-    def _chat_openai(self, system, messages, tools, on_text=None, cancelled=None) -> Reply:
+    def _chat_openai(self, system, messages, tools, on_text=None, cancelled=None, on_summary=None) -> Reply:
         out = [{"role": "system", "content": system}]
         for m in messages:
             role = m.get("role")
@@ -1010,7 +1047,7 @@ class LLMClient:
             if self.provider in (PROVIDER_OPENCODE, PROVIDER_OPENCODE_GO):
                 headers["x-opencode-session"] = self.session or session_for(id(self))
         if on_text is not None:
-            message = self._stream_openai(url, {**payload, "stream": True}, headers, on_text, cancelled)
+            message = self._stream_openai(url, {**payload, "stream": True}, headers, on_text, cancelled, on_summary)
         else:
             data = _post(url, payload, headers, self.label, self.timeout)
             choices = data.get("choices") or []
@@ -1018,6 +1055,8 @@ class LLMClient:
                 raise LLMError("The API returned no answer.")
             message = choices[0].get("message") or {}
         _check_message(message)
+        if on_text is None and on_summary:
+            _public_summaries(message, on_summary)
         content = message.get("content") or ""
         reply = Reply(content=content if isinstance(content, str) else "")
         for call in message.get("tool_calls") or []:
@@ -1028,7 +1067,7 @@ class LLMClient:
             )
         return reply
 
-    def _stream_openai(self, url, payload, headers, on_text, cancelled) -> dict:
+    def _stream_openai(self, url, payload, headers, on_text, cancelled, on_summary=None) -> dict:
         """The streamed answer put back together as the message a plain
         request returns. A tool call arrives in pieces keyed by `index`: its
         id and name once, its arguments as fragments of one JSON string."""
@@ -1043,6 +1082,8 @@ class LLMClient:
                 seen = True
                 delta = choice.get("delta") or {}
                 _check_message(delta)
+                if on_summary:
+                    _public_summaries(delta, on_summary)
                 piece = delta.get("content")
                 if isinstance(piece, str) and piece:
                     content += piece

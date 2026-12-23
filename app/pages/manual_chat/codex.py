@@ -205,7 +205,7 @@ def _inputs(messages):
     return inputs
 
 
-def chat(client, system, messages, tools, on_text, cancelled, dispatch=None, budget=0):
+def chat(client, system, messages, tools, on_text, cancelled, dispatch=None, on_summary=None):
     specs = [dict(type="function", name=t["name"], description=t["description"],
                   inputSchema=t["parameters"]) for t in tools or []]
     # The response's idle allowance does not extend startup or sign-in.
@@ -216,23 +216,25 @@ def chat(client, system, messages, tools, on_text, cancelled, dispatch=None, bud
             config={"web_search": "disabled"},
             modelProvider="openai", model=client.model or None,
             baseInstructions="You are Buddy. Follow the developer instructions. "
-                             "Return only the requested answer, without progress messages.",
+                             "Keep progress updates out of the final answer.",
             developerInstructions=system or "Answer the user's question.")
         if session.get("isolatedDynamicTools") is not True or session.get("modelProvider") != "openai":
             raise LLMError(ISOLATION)
         thread = session["thread"]["id"]
-        turn = server.call("turn/start", threadId=thread, input=_inputs(messages))["turn"]["id"]
+        options = {"summary": "auto"} if on_summary else {}
+        turn = server.call("turn/start", threadId=thread, input=_inputs(messages), **options)["turn"]["id"]
         if client.on_activity:
             client.on_activity("accepted")
-        return _answer(server, thread, turn, {s["name"] for s in specs}, on_text, dispatch, budget,
-                       client.timeout, client.on_activity)
+        return _answer(server, thread, turn, {s["name"] for s in specs}, on_text, dispatch,
+                       client.timeout, client.on_activity, on_summary)
 
 
-def _answer(server, thread, turn, allowed, on_text, dispatch, budget, idle_timeout, on_activity):
+def _answer(server, thread, turn, allowed, on_text, dispatch, idle_timeout, on_activity, on_summary=None):
     # Large drawings can take many minutes. Measure silence on this turn,
     # ignoring housekeeping traffic, retry notices and unrelated turns.
     deadline = time.monotonic() + idle_timeout
     text, current = "", None
+    summary_part = None
     while True:
         try:
             event = server.receive(deadline)
@@ -248,10 +250,6 @@ def _answer(server, thread, turn, allowed, on_text, dispatch, budget, idle_timeo
             call = ToolCall(p["callId"], p["tool"], p["arguments"])
             if dispatch is None:  # Settings' connection test
                 return Reply(tool_calls=[call])
-            if budget is not None:
-                if budget <= 0:
-                    raise LLMError("Codex reached the tool-call budget. Try a narrower question.")
-                budget -= 1
             if on_text and text:
                 on_text(None)
             text, current = "", None
@@ -285,6 +283,24 @@ def _answer(server, thread, turn, allowed, on_text, dispatch, budget, idle_timeo
             deadline = time.monotonic() + idle_timeout
             if on_activity:
                 on_activity("working")
+        # Only the public summary channel. Raw textDelta and reasoning
+        # content may signal activity but must never become display text.
+        if on_summary and method == "item/reasoning/summaryTextDelta":
+            part = (p.get("itemId"), p.get("summaryIndex"))
+            piece = p.get("delta")
+            if isinstance(part[0], str) and type(part[1]) is int and isinstance(piece, str) and piece:
+                on_summary(("\n\n" if part != summary_part else "") + piece)
+                summary_part = part
+        elif on_summary and method == "item/completed" and p["item"].get("type") == "reasoning":
+            item = p["item"]
+            parts = item.get("summary")
+            if isinstance(parts, list):
+                for i, piece in enumerate(parts):
+                    if summary_part and summary_part[0] == item.get("id") and i <= summary_part[1]:
+                        continue
+                    if isinstance(piece, str) and piece:
+                        on_summary("\n\n" + piece)
+            summary_part = None
         if method == "item/agentMessage/delta" and p.get("delta"):
             deadline = time.monotonic() + idle_timeout
             if current != p["itemId"]:

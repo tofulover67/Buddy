@@ -7,13 +7,14 @@ from core.safe_http import request_stopped
 MAX_LAYERS = 128
 MAX_CONTOURS = 256
 
+DEFAULT_TIMING = "Frames 0 through 149 at 30 fps unless user specifies another duration."
+
 PROMPT = """You are the illustrator and animator. Invent an original vector scene from
 a blank canvas for the user's request. You make every artistic decision. Produce
 the actual geometry, stacking order, palette, group hierarchy, pivots, poses,
 timing and easing. No assets are supplied. Return ONE JSON object only.
 Canvas 1920 x 1080, origin top left, positive Y down. All geometry and pivots
-are absolute canvas coordinates, even in nested groups. Frames 0 through 149
-at 30 fps unless user specifies another duration. Format:
+are absolute canvas coordinates, even in nested groups. """ + DEFAULT_TIMING + """ Format:
 {"background":"#RRGGBB","layers":[...]}
 Each layer has a short descriptive "name" and is either:
 - A shape: "fill":"#RRGGBB" or "#RRGGBBAA", and exactly one geometry:

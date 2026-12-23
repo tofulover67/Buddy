@@ -5,7 +5,18 @@ GUIDES = {
 Inspect all relevant pages. Follow source → destination via input ports.
 For a shape, match the mask node, its dimensions and Center, and the rgba of
 the Background it masks. A mentioned node matches a name in the user request
-locally. Selection is a hint. Follow the foreground back through Transforms.
+locally. subject_match is a whole-word match inside a layer name, including
+compound labels. It is a hint, not proof. Selection is optional. Use the
+connections marked layer to identify the Merge foreground of that subject.
+subject_branch marks a locally matching foreground or its upstream artwork.
+Use subject_layers on page zero first. The connection index is ready for a
+layer draft. local_center and local_size describe the static mask's anchor
+box in local frame fractions with Y up. A centered new shape can be positioned
+with Transform.Center at local_center, before shared downstream animation.
+Follow the foreground back through Transforms. For a PolylineMask inspect
+the mask node for optional anchor_bounds in normalized local coordinates
+(X and Y ranges, origin bottom left). These describe anchors before effects,
+not exact rendered pixels. Inspect nested groups and protected controls.
 For one layer use a single connection on that branch. A Merge output contains
 the layers underneath too. The final input moves the whole composite.
 Direct edits affect every consumer. If two branches fit equally, describe the
@@ -63,13 +74,137 @@ node controls are distinct from a Color page grade. Never change a media
 source or file path. Inspect FastNoise before changing its spatial or time
 controls.""",
 
-    "routing": """Use edit_guide nodes for a supported existing input, motion
-for additive 2D animation including after Renderer3D, vectors for original
-layered scenes, fusion for new titles and effects. For tracking, 3D, particles,
-keying, expressions, macros or other features with no writable control here,
-look up the exact topic with search_manual and read_manual_page. Explain the
-supported part precisely. Never substitute an unrelated edit or run code.""",
+    "particles": """For new systems use edit_guide graph, including on empty comps.
+Follow a Particles connection from pEmitter through forces to pRender.
+Check the renderer mode. For falling dust use low emitter velocity, gentle
+directional acceleration, low turbulence and friction to settle. Balance
+lifespan against emission rate. The count can grow quickly. Prefer changing
+one force at a time. Particle outputs are single consumer. Never branch
+them. Use effects for a serial insert, then replay from the simulation start.
+Use 2D motion only on an Image after the renderer.""",
+
+    "shapes": """ShapeTree connections carry vector paths. sEllipse and sRectangle
+can be styled and transformed upstream of sRender. Use sOutline with
+WriteLength for drawing a contour. Put sTransform before sMerge for one
+object or after it for the whole group. Render before compositing with
+a 2D image. Image masks and shape paths use different ports.""",
+
+    "scene3d": """Use edit_guide graph for new cameras, lights, primitives and renderers.
+Follow DataType3D connections into Merge3D and Renderer3D.
+Place Transform3D upstream of the merge to animate one object. Check
+Transform3DOp.Pivot and rotation axes before keying a hinge. Moving a
+whole scene can move the camera too. Lighting depends on the renderer.
+Inspect the camera and object transforms separately. USD is a separate
+domain. Use uShape, uCamera, uMerge and uRenderer for a new USD scene.
+For classic 3D use MaterialInput via aux on Shape3D, or a Texture2DOperator
+to convert an Image to MtlGraph3D for ImagePlane3D.""",
+
+    "keying": """For a green screen, inspect the foreground branch before
+the Merge. DeltaKeyer takes the foreground image, with optional Clean,
+Solid and Garbage mattes. Ask for a screen sample if it is unknown.
+View alpha to judge holes, hair and edge softness, then inspect spill
+over the intended background. Never infer a successful key from a tool
+response. Only insert on the subject branch.""",
+
+    "tracking": """Choose Tracker for points, Planar Tracker for a flat
+surface or Camera Tracker for a camera solve. Identify moving occluders
+and choose a reference frame before analysis. Buddy cannot press Track
+or synthesize missing tracking data. For a solved graphic preserve the
+driver and insert a correction on the appropriate branch. Verify drift
+at the start, end and any occlusion.""",
+
+    "finishing": """For a glow isolate highlights first, choose the spread
+and reduce Blend to integrate the result. Use color correction before
+grain. Check clipping, alpha and working space. Do not assume the viewer
+transform is baked in. Preserve a premultiplied edge by pairing AlphaDivide
+with AlphaMultiply around color operations that require straight RGB.
+For multiple effects on one wire draft a single chain in flow order.""",
+
+    "routing": """For original 2D scenes with layered motion use edit_guide vectors.
+Use use_comp_timing when requested and available. Draft all layers in one vectors call.
+For native node requests use fusion_reference to check exact capabilities.
+Use edit_guide graph for direct links, new branches and complete scenes.
+Use edit_guide effects to insert supported nodes on an inspected wire.
+Use nodes for existing controls, motion for additive animation on an
+Image, vectors for layered artwork and fusion for titles and panels.
+For unsupported operations explain the manual steps without executing
+scripts, setting expressions, loading files or substituting unrelated edits.""",
 }
+
+GRAPH_GUIDE = """Inspect Fusion first. Draft one new node or a connected graph, even with
+zero connections. Use only graph_creation types and values from fusion_reference.
+Give a JSON object with target and nodes. Use an inspected graph_targets option.
+For a detail added to an existing object, use target layer and ONLY the new
+detail. Example for a pointed shape behind an existing circular layer:
+{"target":"layer","connection":4,"position":"behind","nodes":[{"type":"sStar","values":{"Points":12,"Red":1,"Green":0.7,"Blue":0.1}},{"type":"sRender","inputs":[0]}]}
+Replace 4 with the inspected layer connection index entering Merge.Foreground.
+Set position to behind or above. Inspect the original mask for center and size
+before placing new artwork. Adapt the shape's dimensions, position, style and
+color to the actual layer. Use a Transform after sRender to position a centered
+shape. If placement is unknown ask for clarification. The local Merge preserves
+the original and its downstream motion. Do not recreate the subject, background
+or other layers. No links, existing references or MediaOut changes in layer mode.
+empty connects to unused MediaOut. overlay adds a Merge over existing MediaOut
+(keep background transparent). branch leaves the result separate. Never use a
+branch when the user wants a visible result and empty is available.
+Nodes are in flow order from zero. Use exact type IDs. Read graph_creation in
+fusion_reference for each unfamiliar node. inputs follows input_order, matching
+input_types exactly. Each reference is an earlier new index or {"existing":3}
+for an inspected source node. For multiple outputs use optional output on a
+new node or existing reference. Use aux for optional secondary_inputs, for
+example {"type":"Shape3D","aux":{"MaterialInput":0}} after MtlBlinn.
+mask is shorthand for aux.EffectMask. Keep particles single consumer.
+For a standalone node use branch and omit inputs.
+To fill a free input on an EXISTING node inspect_fusion(node=N) first.
+Use only its open_inputs with target branch and up to 16 links. Example
+{"target":"branch","nodes":[{"type":"EllipseMask"}],"links":[{"source":0,"node":3,"input":"EffectMask"}]}
+For existing-to-existing links, including an unused MediaOut.Input, set
+"nodes":[] and use "source":{"existing":2}. Never overwrite a wire or create cycles. Use effects for an occupied serial wire.
+Use values for static numbers, pairs [x,y] for points and whole numbers for
+integers. animate maps other controls to keys and ease as in edit_guide nodes.
+Up to 32 distinct controls per node and 32 animated controls in total.
+For literal_text types pass plain text (max 500 characters) under text.
+Example {"type":"TextPlus","text":"Sample","animate":{"Size":{"keys":[[0,0.02],[12,0.1]],"ease":"smooth"}}}
+No scripts, settings, expressions, filenames, custom types or arbitrary ports.
+Up to 40 new nodes, 3 particle streams, 3 renderers and one grid or duplicate.
+Only an Image can feed MediaOut. Connect all nodes into the result or links.
+
+Background, FastNoise, RectangleMask, EllipseMask, sEllipse, sRectangle,
+pEmitter, Camera3D, Shape3D and lights start branches with no inputs.
+Merge takes [background,foreground]. sMerge takes two shapes, sRender one.
+Single-stream effects take one matching input. Use pMerge for two independent
+streams. pRender makes 3D. Merge3D and uMerge take 2-16 scene inputs. Renderer3D
+takes one scene. Include a Camera3D facing -Z. For lighting add lights and
+set RendererSoftware.LightingEnabled to 1. Shape3D accepts optional shape
+Plane (default), Cube, Sphere, Cylinder, Cone or Torus. Use SurfaceSphereInputs.Radius
+etc. Shape dimensions are .001 to 20. Use MtlStdInputs.Diffuse.Color.Red etc.
+New emitters use CubeRgn and ParticleStyleBlob. PreGenerateFrames is 0-120.
+Example falling particle field over a floor. Adapt scale, drift, angle, colors,
+lighting, camera, shapes and composition to the request.
+{"target":"empty","nodes":[{"type":"pEmitter","values":{"Number":14,"Lifespan":150,"Velocity":0.013,"VelocityVariance":0.003,"Angle":270,"AngleVariance":8,"CubeRgn.Width":4,"CubeRgn.Height":0.3,"CubeRgn.Depth":3.4,"CubeRgn.Translate.Y":1,"ParticleStyle.Size":0.025,"ParticleStyle.SizeVariance":0.01}},
+{"type":"pTurbulence","inputs":[0],"values":{"XStrength":0.003,"YStrength":0.0003,"ZStrength":0.002}},
+{"type":"pRender","inputs":[1],"values":{"PreGenerateFrames":110}},
+{"type":"Shape3D","shape":"Plane","values":{"SurfacePlaneInputs.Width":12,"SurfacePlaneInputs.Height":12,"Transform3DOp.Rotate.X":-90,"Transform3DOp.Translate.Y":-0.55}},
+{"type":"Camera3D","values":{"Transform3DOp.Translate.Z":3,"AoV":35}},
+{"type":"Merge3D","inputs":[2,3,4]},
+{"type":"Renderer3D","inputs":[5]},
+{"type":"Background","values":{"TopLeftRed":0.025,"TopLeftGreen":0.07,"TopLeftBlue":0.15}},
+{"type":"Merge","inputs":[7,6]}]}
+For overlay omit the last Background and Merge. Use nodes for later control
+changes and effects for serial inserts. Never ask the user to paste templates."""
+
+EFFECT_GUIDE = """Inspect the comp first. Use fusion_reference to check insertable
+types, exact controls and limits. Give a single JSON object such as
+{"connection":0,"effects":[{"type":"SoftGlow","controls":[{"control":"Gain","value":1.2}]},
+{"type":"Blur","controls":[{"control":"XBlurSize","ease":"smooth","keys":[[0,0],[12,4]]}]}]}.
+Use the inspected connection index, never a node index. 1-8 effects, in flow
+order, matching the connection's domain (Image, ShapeTree, Particles or
+DataType3D). Each takes controls (empty list for defaults, at most 12).
+Each control has an absolute value or 2-128 keys at increasing integer frame
+offsets from 0 to last with smooth or linear ease. Preserve existing motion
+by adding downstream. Nothing is inserted until local review and approval.
+No file, script, expression, pin name or replacement options. Scan again
+after applying to adjust newly created nodes. Do not guess omitted IDs."""
 
 NODE_GUIDE = """Use inspect_fusion to find the node, then inspect_fusion(node=N)
 for each target. Use the current node indices, never connection indices here.
@@ -77,7 +212,9 @@ Return {"changes":[{"node":2,"control":"Blend","value":0.8},
 {"node":3,"control":"Width","ease":"smooth","keys":[[0,0.2],[12,0.25],[24,0.2]]}]}.
 This edits existing controls in place on ALL uses of the node. Only controls
 listed under editable may change, once each, up to 32 per draft. Use absolute
-numeric values within limits or [x,y] for Center and Pivot. Use either value
+numbers within limits, [x,y] for points, static whole numbers for integer
+controls and a plain string up to 500 characters for plain_text. Existing
+title text stays local. Use the user's requested wording. Use either value
 or keys with ease smooth or linear. Two to 128 strictly increasing integer
 offsets from 0 to last. For protected channels use motion on a connection.
 Never replace existing curves, paths, expressions or modifiers. New keys

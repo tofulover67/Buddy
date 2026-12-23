@@ -1,8 +1,4 @@
-"""Ask Buddy while its provider says nothing: after a rate limit the next
-request can sit unanswered for as long as its timeout, which looked like
-Buddy had hung - the dots, and "Answering" only when quitting. The page now
-says who it is waiting for and for how long, and a rate-limit error says
-what to do about it. No network, no model, no Resolve."""
+"""Elapsed request time and actual provider errors. No network or Resolve."""
 
 import os
 import tempfile
@@ -70,9 +66,8 @@ class WaitingTests(unittest.TestCase):
     def thinking(self):
         return [value for name, value in self.events if name == "thinking"]
 
-    def test_a_silent_provider_is_said_to_be_waited_for(self):
+    def test_quiet_requests_show_neutral_elapsed_time(self):
         page = self.page
-        page._waiting_on = "Gemini"
         page._set_sending(True)
         self.assertTrue(page._wait_timer.isActive())
         self.assertEqual(page.working_on(), "Answering")
@@ -81,21 +76,24 @@ class WaitingTests(unittest.TestCase):
             page._wait_tick()
         self.assertEqual(self.thinking()[-1]["message"], "Thinking…")        # not long enough to say so
 
-        # Half a second past: 42 less a rounding error in the clock is 41.
-        with self.clock_at(page._heard + 42.5):
+        with self.clock_at(page._heard + 92.5):
             page._wait_tick()
-        self.assertEqual(self.thinking()[-1], {"on": True, "message": "Still waiting for Gemini (42 s)…"})
+        self.assertEqual(self.thinking()[-1], {"on": True, "message": "Working on your request… · 1:32"})
 
     def test_hearing_from_it_starts_the_count_again_and_an_answer_being_written_is_left_alone(self):
         page = self.page
-        page._waiting_on = "Gemini"
-        page._set_sending(True)
+        with self.clock_at(100.0):
+            page._set_sending(True)
         start = page._heard
         with self.clock_at(start + 30):
             page._on_progress("Searching the manual: \"markers\"")
             seen = len(self.thinking())
             page._wait_tick()                                    # heard from a moment ago
         self.assertEqual(len(self.thinking()), seen)
+        with self.clock_at(start + 62):
+            page._wait_tick()
+            self.assertEqual(self.thinking()[-1]["message"], "Working on your request… · 1:02")
+            seen = len(self.thinking())
         with self.clock_at(start + 90):
             page._draft = "To add a marker"                      # the answer is on the screen
             page._wait_tick()

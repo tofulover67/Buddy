@@ -1,6 +1,4 @@
 """Local chat workspace. The provider can propose edits, never dispatch UI actions."""
-from core.tools_kb import load_tools
-
 from .chat_jobs import ChatJobsMixin
 
 
@@ -9,14 +7,13 @@ class WorkspaceMixin(ChatJobsMixin):
         self._init_jobs()
         self._edit_cards = {}
         self._fusion_focus = None
+        self._built_artwork = False
         self._card_sequence = 0
         self._editing = False
 
     def _workspace_ready(self):
-        tools = load_tools(getattr(self.host, "registry", None))
-        self.emit("workspace", dict(fusion=any(t.tool_id == "buddy_edit" and t.is_available for t in tools),
-                                    inspector=self.settings.get("chat_inspector") is True,
-                                    extended=self.settings.get("long_tasks") is True))
+        self.emit("workspace", dict(inspector=self.settings.get("chat_inspector") is True,
+                                    show_thinking=self.settings.get("show_thinking") is True))
         self._push_jobs()
         for card in self._edit_cards.values():
             card.web_ready()
@@ -25,15 +22,18 @@ class WorkspaceMixin(ChatJobsMixin):
         if not isinstance(data, dict) or type(data.get("value")) is not bool:
             return
         key = data.get("key")
-        if key not in ("chat_inspector", "long_tasks"):
+        if key not in ("chat_inspector", "show_thinking"):
             return
         self.settings[key] = data["value"]
+        if key == "show_thinking" and not data["value"]:
+            self._clear_preview()
         try:
             self.settings.save()
         except (AttributeError, OSError):
             self._toast("This preference will last until Buddy closes.")
 
     def _clear_edits(self):
+        self._built_artwork = False
         self._fusion_focus = None
         self._clear_jobs()
         for key in list(self._edit_cards):
@@ -46,15 +46,31 @@ class WorkspaceMixin(ChatJobsMixin):
         card.deleteLater()
         self.emit("edit_card", dict(kind=kind, remove=True))
 
+    def _pending_edits(self):
+        drafts = {}
+        for card in self._edit_cards.values():
+            if card.draft:
+                if card.node_draft is not None:
+                    drafts["nodes"] = card.node_draft
+                drafts[card.kind] = card.source_draft
+        return drafts
+
     def _show_edits(self, edits):
         if not edits:
             return
         from .edit_card import EditCard
+        # Only pair drafts from this reply and this exact inspected inventory.
+        # Their indices are valid together only before the first write.
+        nodes, graph = edits.get("nodes"), edits.get("graph")
+        together = nodes and graph and nodes.graph is not None and nodes.graph is graph.graph
         for kind, draft in edits.items():
             if kind in self._edit_cards:
                 self._remove_edit(kind)
+            if together and kind == "nodes":
+                continue
             self._card_sequence += 1
-            card = EditCard(self, draft, self._card_sequence)
+            companion = nodes if together and kind == "graph" else None
+            card = EditCard(self, draft, self._card_sequence, companion)
             self._edit_cards[kind] = card
             card.web_ready()
 
@@ -89,7 +105,13 @@ class WorkspaceMixin(ChatJobsMixin):
             self._set_sending(True)
             try:
                 card.note = ""
-                if card.kind == "nodes":
+                if card.kind == "graph":
+                    card.review_graph()
+                elif card.kind == "layout":
+                    card.review_layout()
+                elif card.kind == "effects":
+                    card.review_effects()
+                elif card.kind == "nodes":
                     card.review_nodes()
                 elif card.animating:
                     scene = card.motion_graph

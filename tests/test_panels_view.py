@@ -1124,6 +1124,14 @@ class ViewTests(unittest.TestCase):
         self.assertEqual(self.js("return document.querySelectorAll('#layers .pn-layer').length > 3;"), True)
         self.assertEqual(self.sent(), [])
 
+    def wait_for_live_page(self, expected):
+        for _ in range(100):
+            page = self.js("return panelsView.info().livePage;")
+            if page == expected:
+                return
+            self.wait(30)
+        self.assertEqual(page, expected)
+
     def test_trying_it_the_boxes_answer_and_nothing_is_sent(self):
         self.show()
         button = self.placed("p1", lambda b: b["role"] == "button" and b["variant"] == "")
@@ -1140,8 +1148,7 @@ class ViewTests(unittest.TestCase):
         self.pointer("pointerdown", *self.middle(button), 1)
         self.wait(120)
         self.pointer("pointerup", *self.middle(button), 0)
-        self.wait(800)
-        self.assertEqual(self.js("return panelsView.info().livePage;"), "p2")
+        self.wait_for_live_page("p2")
         self.assertEqual(self.sent(but=()), [])
 
     def test_recording_sends_what_the_mouse_did(self):
@@ -1234,8 +1241,7 @@ class ViewTests(unittest.TestCase):
         self.pointer("pointerdown", *self.middle(button), 1)
         self.wait(120)
         self.pointer("pointerup", *self.middle(button), 0)
-        self.wait(800)
-        self.assertEqual(self.js("return panelsView.info().livePage;"), "p2")
+        self.wait_for_live_page("p2")
 
     def test_an_area_wipes_on_left_to_right(self):
         self.show()

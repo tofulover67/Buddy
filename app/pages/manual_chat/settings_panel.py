@@ -47,7 +47,6 @@ from core.write_consent import WriteConsentDialog
 
 from . import embedder as emb
 from . import local_llama
-from .agent import DEFAULT_MAX_STEPS, MAX_MAX_STEPS
 from .ask_folder import (
     ASK_BUDDY_DIR,
     MAX_INSTRUCTION_CHARS,
@@ -66,7 +65,6 @@ from .config import (
     history_limit,
     llm_client_from_settings,
     manual_data_in,
-    max_steps_limit,
     provider_spec,
     rebuild_target,
 )
@@ -287,7 +285,7 @@ class ChatSettingsMixin:
 
     def _start_job(self, kind, work, ui):
         if getattr(self, "_llm_job", None) is not None:
-            return ui.status("Still waiting for the last answer…", "")
+            return ui.status("A request is already in progress.", "")
         self._job_provider = self.settings.get("provider", PROVIDER_GEMINI)
         self._job_ui = ui
         self._llm_job = _outliving(_LLMJob(kind, work))
@@ -334,7 +332,7 @@ class ChatSettingsMixin:
         buttons = [("Testing…" if busy else "Test connection", "test_connection")]
         if provider == PROVIDER_CODEX and not busy:
             buttons.insert(0, ("Sign in with ChatGPT", "codex_login"))
-        history, steps = history_limit(self.settings), max_steps_limit(self.settings)
+        history = history_limit(self.settings)
         return [
             sf.heading("AI provider"),
             sf.select("provider", "Provider", provider, [(pid, s["label"]) for pid, s in PROVIDER_SPEC.items()]),
@@ -358,11 +356,6 @@ class ChatSettingsMixin:
                       {n: "Off" if not n else "1 turn" if n == 1 else f"{n} turns" for n in range(MAX_HISTORY_TURNS + 1)},
                       hint_text="Past question/answer pairs replayed to the model each request; older ones "
                                 "are kept as a short summary. 0 means every question is standalone."),
-            sf.slider("max_steps", "Tool call budget", steps, DEFAULT_MAX_STEPS, MAX_MAX_STEPS, DEFAULT_MAX_STEPS,
-                      {n: "1 call" if n == 1 else f"{n} calls" for n in range(DEFAULT_MAX_STEPS, MAX_MAX_STEPS + 1)},
-                      hint_text="How many tool calls Buddy may make per answer before it gives up – manual "
-                                "searches, reading your project, offering tools. More calls let it dig deeper on "
-                                "hard questions, but each one is an extra model round-trip that uses more tokens."),
             sf.check("stream_answers", "Show answers as they're written", bool(self.settings.get("stream_answers", True)),
                      hint_text="The answer appears word by word instead of all at once. A server that can't "
                                "do this is asked the ordinary way."),
@@ -376,6 +369,9 @@ class ChatSettingsMixin:
                                "questions about it, and a cloud provider receives what it reads. Off, it answers "
                                "from the manual only. A server on your own PC or network needs no permission.")
             if not llm_client_from_settings(self.settings).local else None,
+            sf.check("share_fusion_names", "Share Fusion node names automatically",
+                     self.settings.get("share_fusion_names") is True,
+                     hint_text="During Fusion inspections, cloud models receive node names from your computer only with project read permission."),
             sf.check("allow_project_writes", "Allow Buddy to make changes to my project",
                      self.settings.get("allow_project_writes", False),
                      hint_text="Off by default. Turning it on asks you to type a sentence confirming you understand "
@@ -762,10 +758,10 @@ class ChatSettingsMixin:
             # Now rather than at the next answer, so lowering the limit
             # mid-conversation does what the user just asked for.
             self._on_history_limit_changed()
-        elif key == "max_steps" and isinstance(value, int) and DEFAULT_MAX_STEPS <= value <= MAX_MAX_STEPS:
-            self._save("max_steps", value)
         elif key in ("stream_answers", "suggest_followups"):
             self._save(key, bool(value))
+        elif key == "share_fusion_names" and type(value) is bool:
+            self._save(key, value)
         elif key == "allow_project_reads":
             self._save("project_read_consent", llm_client_from_settings(self.settings).destination if value else "")
             self._read_declined = None

@@ -202,6 +202,12 @@
 .actions .btn svg { width: 13px; height: 13px; }
 
 .thinking { margin-top: 18px; }
+#thinkingPreview {
+    margin: 4px 0 0 36px; max-width: 76ch; max-height: 8.7em; overflow: auto;
+    font-size: var(--fs-sm); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
+    user-select: text;
+}
+.thinking.under-draft #thinkingPreview { display: none; }
 .thinking-row { display: flex; align-items: center; gap: 10px; min-height: 22px; }
 
 .suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
@@ -301,7 +307,7 @@
 #work .offer, #work .row, .agentOptions, .shelfHead, .editBtns, .playbar {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
 }
-#work [hidden], .agentOptions #shareOption[hidden], #inspector[hidden] { display: none; }
+#work [hidden], #inspector[hidden] { display: none; }
 #work .offer .reason, #work .row .note { flex: 1 1 135px; }
 #work .btn { white-space: normal; height: auto; }
 .agentOptions { font-size: var(--fs-sm); }
@@ -323,6 +329,13 @@
 .editCard ol { margin: 0; padding-inline-start: 22px; max-height: 13em; overflow: auto; }
 .editCard .feedback { white-space: pre-wrap; color: var(--text-strong); border-inline-start: 3px solid var(--accent-text); padding: 6px 10px; }
 .editCard .feedback:empty { display: none; }
+.editCard canvas.flowMap { width: 100%; height: auto; background: #191d24; }
+#transcript .editCard canvas.flowMap { background: #191d24; }
+.flowGroups { max-height: 16em; overflow: auto; overflow-wrap: anywhere; }
+.flowGroups summary { cursor: pointer; padding: 5px 0; }
+.flowGroups summary .small { margin-inline-start: 10px; white-space: nowrap; }
+.flowGroups .flowColor { display: inline-block; width: .8em; height: .8em; margin-inline: 5px 8px; border-radius: 3px; }
+.flowGroups details > div { padding: 0 8px 8px 2.7em; }
 #jobs { padding: 14px; line-height: 1.45; }
 .chatJob { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
 .chatJob + .chatJob { margin-top: 12px; border-top: 1px solid var(--card-border); padding-top: 12px; }

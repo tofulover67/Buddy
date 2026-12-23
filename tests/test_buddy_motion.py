@@ -20,8 +20,11 @@ def output_attrs(port, field=None):
     return data[field] if field else data
 
 
-def pin_attrs(pin, field):
-    return {"INPS_ID": pin.name, "INPS_DataType": "Image" if pin.name in (
+def pin_attrs(pin, field=None):
+    if field is None:
+        return dict(INPS_ID=pin.name, INPS_DataType=pin_attrs(pin, "INPS_DataType"),
+                    INPB_External=True, INPID_InputControl="SliderControl")
+    return {"INPS_ID": pin.name, "INPS_DataType": "Point" if pin.name in ("Center", "Pivot") else "Image" if pin.name in (
         "Foreground", "Background", "Input") else "Number"}[field]
 
 

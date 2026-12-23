@@ -1350,46 +1350,6 @@
   "العربية": "أزواج الأسئلة والأجوبة السابقة التي تُعاد إلى النموذج في كل طلب. تعني 0 أن كل سؤال مستقل.",
   "Tiếng Việt": "Số cặp hỏi/đáp trước đó được gửi lại cho mô hình ở mỗi yêu cầu. 0 nghĩa là mỗi câu hỏi độc lập."
  },
- "Tool call budget": {
-  "日本語": "ツール呼び出しの上限",
-  "Español": "Límite de llamadas a herramientas",
-  "Deutsch": "Budget für Werkzeugaufrufe",
-  "Français": "Budget d'appels d'outils",
-  "한국어": "도구 호출 한도",
-  "中文": "工具调用上限",
-  "العربية": "حد استدعاءات الأدوات",
-  "Tiếng Việt": "Giới hạn gọi công cụ"
- },
- "1 call": {
-  "日本語": "1 回",
-  "Español": "1 llamada",
-  "Deutsch": "1 Aufruf",
-  "Français": "1 appel",
-  "한국어": "1회",
-  "中文": "1 次",
-  "العربية": "استدعاء واحد",
-  "Tiếng Việt": "1 lần gọi"
- },
- "{n} calls": {
-  "日本語": "{n} 回",
-  "Español": "{n} llamadas",
-  "Deutsch": "{n} Aufrufe",
-  "Français": "{n} appels",
-  "한국어": "{n}회",
-  "中文": "{n} 次",
-  "العربية": "{n} استدعاءات",
-  "Tiếng Việt": "{n} lần gọi"
- },
- "How many tool calls Buddy may make per answer before it gives up – manual searches, reading your project, offering tools. More calls let it dig deeper on hard questions, but each one is an extra model round-trip that uses more tokens.": {
-  "日本語": "Buddy が 1 つの回答であきらめるまでに使えるツール呼び出しの回数です (マニュアル検索、プロジェクトの読み込み、ツールの提案)。回数を増やすと難しい質問を深く調べられますが、1 回ごとにモデルとのやり取りが増え、トークンを多く消費します。",
-  "Español": "Cuántas llamadas a herramientas puede hacer Buddy por respuesta antes de rendirse: búsquedas en el manual, leer tu proyecto, ofrecer herramientas. Más llamadas le permiten profundizar en preguntas difíciles, pero cada una es un viaje extra al modelo que usa más tokens.",
-  "Deutsch": "Wie viele Werkzeugaufrufe Buddy pro Antwort machen darf, bevor es aufgibt – Handbuchsuchen, Ihr Projekt lesen, Werkzeuge anbieten. Mehr Aufrufe erlauben gründlichere Antworten auf schwierige Fragen, aber jeder ist ein zusätzlicher Modellaufruf, der mehr Tokens verbraucht.",
-  "Français": "Nombre d'appels d'outils que Buddy peut faire par réponse avant d'abandonner – recherches dans le manuel, lecture de votre projet, propositions d'outils. Plus d'appels lui permettent d'approfondir les questions difficiles, mais chacun est un aller-retour supplémentaire avec le modèle qui consomme plus de jetons.",
-  "한국어": "Buddy가 한 답변에서 포기하기 전까지 할 수 있는 도구 호출 수입니다(매뉴얼 검색, 프로젝트 읽기, 도구 제안). 호출이 많을수록 어려운 질문을 더 깊이 파고들 수 있지만, 호출마다 모델 왕복이 늘어 토큰을 더 사용합니다.",
-  "中文": "Buddy 在放弃前每个回答最多可进行的工具调用次数——搜索手册、读取项目、推荐工具。次数越多，越能深入处理难题，但每次调用都会多一次模型往返，消耗更多 token。",
-  "العربية": "عدد استدعاءات الأدوات التي يمكن لـ Buddy إجراؤها لكل إجابة قبل أن يستسلم – البحث في الدليل، وقراءة مشروعك، واقتراح الأدوات. المزيد من الاستدعاءات يتيح التعمق في الأسئلة الصعبة، لكن كل واحد رحلة إضافية إلى النموذج تستهلك المزيد من الرموز.",
-  "Tiếng Việt": "Số lần gọi công cụ Buddy được dùng cho mỗi câu trả lời trước khi bỏ cuộc – tìm trong sách hướng dẫn, đọc dự án, gợi ý công cụ. Nhiều lần gọi hơn giúp đào sâu câu hỏi khó, nhưng mỗi lần là một lượt trao đổi thêm với mô hình và tốn thêm token."
- },
  "Project changes": {
   "日本語": "プロジェクトの変更",
   "Español": "Cambios en el proyecto",
@@ -1450,15 +1410,15 @@
   "العربية": "لا توجد حزمة دليل بعد – الإجابات لا تستند إلى الدليل.",
   "Tiếng Việt": "Chưa có gói sách hướng dẫn – câu trả lời không dựa trên sách hướng dẫn."
  },
- "Still waiting for the last answer…": {
-  "日本語": "前回の応答をまだ待っています…",
-  "Español": "Todavía esperando la última respuesta…",
-  "Deutsch": "Warte noch auf die letzte Antwort…",
-  "Français": "En attente de la dernière réponse…",
-  "한국어": "아직 마지막 응답을 기다리는 중…",
-  "中文": "仍在等待上一次的回复…",
-  "العربية": "لا يزال في انتظار آخر إجابة…",
-  "Tiếng Việt": "Vẫn đang chờ câu trả lời trước…"
+ "A request is already in progress.": {
+  "日本語": "リクエストを処理中です。",
+  "Español": "Ya hay una solicitud en curso.",
+  "Deutsch": "Eine Anfrage läuft bereits.",
+  "Français": "Une demande est déjà en cours.",
+  "한국어": "이미 요청을 처리 중입니다.",
+  "中文": "已有请求正在处理。",
+  "العربية": "يوجد طلب قيد التنفيذ بالفعل.",
+  "Tiếng Việt": "Đang xử lý một yêu cầu."
  },
  "Asking {name}…": {
   "日本語": "{name} に問い合わせ中…",
@@ -3850,15 +3810,15 @@
   "العربية": "يقرأ اسأل Buddy نسخته الخاصة من الدليل من جديد.",
   "Tiếng Việt": "Hỏi Buddy lại đọc bản sách hướng dẫn của riêng nó."
  },
- "Still waiting for {provider} ({n} s)…": {
-  "日本語": "{provider} の応答を待っています（{n} 秒）…",
-  "Español": "Seguimos esperando a {provider} ({n} s)…",
-  "Deutsch": "Warte weiter auf {provider} ({n} s)…",
-  "Français": "Toujours en attente de {provider} ({n} s)…",
-  "한국어": "{provider}의 응답을 기다리는 중({n}초)…",
-  "中文": "仍在等待 {provider}（{n} 秒）…",
-  "العربية": "ما زلنا ننتظر {provider} ({n} ث)…",
-  "Tiếng Việt": "Vẫn đang chờ {provider} ({n} giây)…"
+ "Working on your request…": {
+  "日本語": "リクエストを処理中…",
+  "Español": "Procesando tu solicitud…",
+  "Deutsch": "Deine Anfrage wird bearbeitet…",
+  "Français": "Traitement de votre demande…",
+  "한국어": "요청을 처리하는 중…",
+  "中文": "正在处理你的请求…",
+  "العربية": "جارٍ العمل على طلبك…",
+  "Tiếng Việt": "Đang xử lý yêu cầu của bạn…"
  },
  "That is the provider's rate limit: too many requests in a short time, or this model's allowance is used up. Wait a minute and press Try again, or choose another model in Settings > AI > Chat assistant.": {
   "日本語": "これはプロバイダーのレート制限です。短時間にリクエストが多すぎるか、このモデルの利用枠を使い切っています。1 分ほど待ってから「再試行」を押すか、設定 > AI > チャットアシスタントで別のモデルを選んでください。",
@@ -4010,26 +3970,6 @@
   "العربية": "عرض في المحادثة",
   "Tiếng Việt": "Hiện trong trò chuyện"
  },
- "Long tasks": {
-  "日本語": "長時間タスク",
-  "Español": "Tareas largas",
-  "Deutsch": "Lange Aufgaben",
-  "Français": "Tâches longues",
-  "한국어": "장시간 작업",
-  "中文": "长任务",
-  "العربية": "مهام طويلة",
-  "Tiếng Việt": "Tác vụ dài"
- },
- "More calls can increase cost.": {
-  "日本語": "呼び出しが増えると費用も増える場合があります。",
-  "Español": "Más llamadas pueden aumentar el coste.",
-  "Deutsch": "Weitere Aufrufe können mehr kosten.",
-  "Français": "Plus d’appels peuvent augmenter le coût.",
-  "한국어": "추가 호출로 비용이 늘어날 수 있습니다.",
-  "中文": "增加调用次数可能产生更多费用。",
-  "العربية": "قد تزيد التكلفة مع زيادة الاستدعاءات.",
-  "Tiếng Việt": "Thêm lượt gọi có thể tăng chi phí."
- },
  "Previews and proposed changes will appear here.": {
   "日本語": "プレビューと変更案がここに表示されます。",
   "Español": "Aquí verás las vistas previas y los cambios propuestos.",
@@ -4049,16 +3989,6 @@
   "中文": "询问 Resolve 或描述编辑需求…",
   "العربية": "اسأل عن Resolve أو صف تعديلاً…",
   "Tiếng Việt": "Hỏi về Resolve hoặc mô tả chỉnh sửa…"
- },
- "Share Fusion node names with the model for the next message": {
-  "日本語": "次のメッセージで Fusion のノード名をモデルと共有",
-  "Español": "Compartir los nombres de nodos de Fusion con el modelo en el próximo mensaje",
-  "Deutsch": "Fusion-Nodennamen bei der nächsten Nachricht mit dem Modell teilen",
-  "Français": "Partager les noms des nœuds Fusion avec le modèle au prochain message",
-  "한국어": "다음 메시지에 Fusion 노드 이름을 모델과 공유",
-  "中文": "在下一条消息中与模型共享 Fusion 节点名称",
-  "العربية": "مشاركة أسماء عقد Fusion مع النموذج في الرسالة التالية",
-  "Tiếng Việt": "Chia sẻ tên nút Fusion với mô hình trong tin nhắn tiếp theo"
  },
  "Fusion names included": {
   "日本語": "Fusion の名前を含む",
@@ -4300,26 +4230,6 @@
   "العربية": "جارٍ مراجعة التعديل…",
   "Tiếng Việt": "Đang xem lại chỉnh sửa…"
  },
- "Continue beyond the usual tool budget. Longer runs can use more paid tokens.": {
-  "日本語": "通常のツール実行回数の上限を超えて続行します。実行が長引くと有料トークンの使用量が増える場合があります。",
-  "Español": "Continuar más allá del límite habitual de herramientas. Las tareas largas pueden consumir más tokens de pago.",
-  "Deutsch": "Über das übliche Limit für Werkzeugaufrufe hinaus fortfahren. Längere Aufgaben können mehr kostenpflichtige Tokens verbrauchen.",
-  "Français": "Continuer au-delà de la limite habituelle des appels d’outils. Les tâches longues peuvent consommer plus de jetons payants.",
-  "한국어": "일반 도구 사용 한도를 넘어 계속합니다. 오래 실행하면 유료 토큰을 더 사용할 수 있습니다.",
-  "中文": "超过常规工具调用限制后继续。长时间运行可能会消耗更多付费令牌。",
-  "العربية": "المتابعة بعد تجاوز الحد المعتاد لاستخدام الأدوات. قد تستهلك المهام الأطول المزيد من الرموز المدفوعة.",
-  "Tiếng Việt": "Tiếp tục vượt giới hạn gọi công cụ thông thường. Tác vụ dài hơn có thể dùng thêm token trả phí."
- },
- "Share Fusion node names once": {
-  "日本語": "次の送信時のみFusionノード名を共有",
-  "Español": "Compartir nombres de nodos de Fusion una vez",
-  "Deutsch": "Fusion-Node-Namen einmal teilen",
-  "Français": "Partager les noms des nœuds Fusion une fois",
-  "한국어": "Fusion 노드 이름 한 번 공유",
-  "中文": "仅共享一次 Fusion 节点名称",
-  "العربية": "مشاركة أسماء عقد Fusion مرة واحدة",
-  "Tiếng Việt": "Chia sẻ tên nút Fusion một lần"
- },
  "Review target": {
   "日本語": "対象を確認",
   "Español": "Revisar destino",
@@ -4409,5 +4319,55 @@
   "中文": "更改会影响使用这些节点的所有位置。现有动画将受到保护。",
   "العربية": "تسري التغييرات على كل مواضع استخدام هذه العُقد. تظل الحركة الحالية محمية.",
   "Tiếng Việt": "Thay đổi áp dụng ở mọi nơi dùng các nút này. Hoạt ảnh hiện có vẫn được bảo vệ."
+ },
+ "Show thinking summaries": {
+  "日本語": "思考の要約を表示",
+  "Español": "Mostrar resúmenes del razonamiento",
+  "Deutsch": "Denkzusammenfassungen anzeigen",
+  "Français": "Afficher les résumés du raisonnement",
+  "한국어": "사고 과정 요약 표시",
+  "中文": "显示思考摘要",
+  "العربية": "عرض ملخصات التفكير",
+  "Tiếng Việt": "Hiện tóm tắt suy luận"
+ },
+ "Show public summaries when available and recent tool activity. Models can send short updates on your next request.": {
+  "日本語": "利用可能な場合は公開用の要約と最近のツールの使用状況を表示します。次のリクエストからモデルが短い進捗を送れます。",
+  "Español": "Muestra resúmenes públicos cuando estén disponibles y la actividad reciente de las herramientas. El modelo puede enviar breves novedades a partir de tu próxima solicitud.",
+  "Deutsch": "Zeigt verfügbare öffentliche Zusammenfassungen und die letzten Werkzeugaktivitäten. Ab der nächsten Anfrage kann das Modell kurze Updates senden.",
+  "Français": "Affiche les résumés publics disponibles et l’activité récente des outils. Le modèle pourra envoyer de brèves mises à jour dès la prochaine demande.",
+  "한국어": "사용 가능한 공개 요약과 최근 도구 활동을 표시합니다. 다음 요청부터 모델이 짧은 진행 상황을 보낼 수 있습니다.",
+  "中文": "显示可用的公开摘要和最近的工具活动。从下次请求起，模型可以发送简短的进度更新。",
+  "العربية": "يعرض الملخصات العامة عند توفرها ونشاط الأدوات الأخير. يمكن للنموذج إرسال تحديثات قصيرة بدءًا من طلبك التالي.",
+  "Tiếng Việt": "Hiện bản tóm tắt công khai nếu có và hoạt động gần đây của công cụ. Mô hình có thể gửi cập nhật ngắn từ yêu cầu tiếp theo."
+ },
+ "Share Fusion node names automatically": {
+  "日本語": "Fusionノード名を自動的に共有",
+  "Español": "Compartir automáticamente los nombres de los nodos de Fusion",
+  "Deutsch": "Fusion-Knotennamen automatisch teilen",
+  "Français": "Partager automatiquement les noms des nœuds Fusion",
+  "한국어": "Fusion 노드 이름 자동 공유",
+  "中文": "自动共享 Fusion 节点名称",
+  "العربية": "مشاركة أسماء عقد Fusion تلقائيًا",
+  "Tiếng Việt": "Tự động chia sẻ tên nút Fusion"
+ },
+ "During Fusion inspections, cloud models receive node names from your computer only with project read permission.": {
+  "日本語": "Fusionの確認時、プロジェクトの読み取りを許可した場合のみ、コンピュータからクラウドモデルにノード名が送信されます。",
+  "Español": "Al inspeccionar Fusion, los modelos en la nube reciben los nombres de los nodos de tu equipo solo si autorizas la lectura del proyecto.",
+  "Deutsch": "Beim Prüfen von Fusion erhalten Cloud-Modelle Knotennamen von deinem Computer nur mit Leseberechtigung für das Projekt.",
+  "Français": "Lors de l’analyse de Fusion, les modèles cloud reçoivent les noms des nœuds de votre ordinateur uniquement si vous autorisez la lecture du projet.",
+  "한국어": "Fusion 검사 시 프로젝트 읽기를 허용한 경우에만 컴퓨터의 노드 이름이 클라우드 모델로 전송됩니다.",
+  "中文": "检查 Fusion 时，只有在你允许读取项目后，云端模型才会收到电脑上的节点名称。",
+  "العربية": "عند فحص Fusion، تتلقى النماذج السحابية أسماء العقد من جهازك فقط بإذن قراءة المشروع.",
+  "Tiếng Việt": "Khi kiểm tra Fusion, mô hình đám mây chỉ nhận tên nút từ máy tính của bạn khi có quyền đọc dự án."
+ },
+ "Fusion inspections also send node names from your computer to this provider. You can turn this off in Settings > AI > Chat assistant.": {
+  "日本語": "Fusionの確認時には、ノード名もコンピュータからこのプロバイダーに送信されます。「設定 > AI > チャットアシスタント」で無効にできます。",
+  "Español": "Al inspeccionar Fusion también se envían los nombres de los nodos de tu equipo a este proveedor. Puedes desactivarlo en Ajustes > IA > Asistente de chat.",
+  "Deutsch": "Bei der Fusion-Prüfung werden auch Knotennamen von deinem Computer an diesen Anbieter gesendet. Unter Einstellungen > KI > Chat-Assistent kannst du das deaktivieren.",
+  "Français": "L’analyse de Fusion envoie aussi les noms des nœuds de votre ordinateur à ce fournisseur. Vous pouvez désactiver cette option dans Paramètres > IA > Assistant de chat.",
+  "한국어": "Fusion 검사 시 컴퓨터의 노드 이름도 이 제공업체로 전송됩니다. 설정 > AI > 채팅 도우미에서 끌 수 있습니다.",
+  "中文": "检查 Fusion 时，还会将电脑上的节点名称发送给此提供商。你可以在设置 > AI > 聊天助手中关闭此选项。",
+  "العربية": "يرسل فحص Fusion أيضًا أسماء العقد من جهازك إلى هذا المزوّد. يمكنك تعطيل ذلك في الإعدادات > الذكاء الاصطناعي > مساعد الدردشة.",
+  "Tiếng Việt": "Khi kiểm tra Fusion, tên nút cũng được gửi từ máy tính đến nhà cung cấp này. Bạn có thể tắt trong Cài đặt > AI > Trợ lý trò chuyện."
  }
 }

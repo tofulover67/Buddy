@@ -19,7 +19,6 @@ from pathlib import Path
 
 from core import atomic_io, secrets_store, tool_dirs
 
-from .agent import DEFAULT_MAX_STEPS, MAX_MAX_STEPS
 from .llm import (
     PROVIDER_ANTHROPIC,
     PROVIDER_AZURE,
@@ -293,11 +292,9 @@ DEFAULTS = {
     "embed_model": "",
     "embed_api_key": "",
     "history_turns": DEFAULT_HISTORY_TURNS,
-    # How many tool-call turns the agent may make per answer before it
-    # gives up (Ask Buddy Settings -> "Tool call budget").
-    "max_steps": DEFAULT_MAX_STEPS,
     "chat_inspector": False,
-    "long_tasks": False,
+    "show_thinking": False,
+    "share_fusion_names": True,
     # The answer shown as the model writes it (llm.py streams), and up to
     # three questions offered under each answer.
     "stream_answers": True,
@@ -400,17 +397,6 @@ def history_limit(settings) -> int:
     return max(0, min(limit, MAX_HISTORY_TURNS))
 
 
-def max_steps_limit(settings) -> int:
-    """The agent's per-answer tool-call budget, clamped to the same range
-    the Settings slider offers. The agent clamps again, so the two can
-    never disagree about the boundary."""
-    try:
-        steps = int(settings.get("max_steps", DEFAULT_MAX_STEPS))
-    except (TypeError, ValueError):
-        steps = DEFAULT_MAX_STEPS
-    return max(DEFAULT_MAX_STEPS, min(steps, MAX_MAX_STEPS))
-
-
 def migrate_legacy_settings(settings):
     """Carry a pre-existing setup onto the per-provider keys.
 
@@ -445,6 +431,9 @@ def lock_stored_keys(settings, moved=None, *, keep_legacy=False):
     if not isinstance(values, dict):
         values = settings                 # a plain dict stands in for ToolSettings
     updated = {**values, **(moved or {})}
+    # Retire the old call limit in the same protected settings write.
+    updated.pop("max_steps", None)
+    updated.pop("long_tasks", None)
     if not keep_legacy:
         updated.pop("api_key", None)
     updated = secrets_store.locked_settings(updated)

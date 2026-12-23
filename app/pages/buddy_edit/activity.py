@@ -4,19 +4,10 @@ import re
 import time
 
 from core.safe_http import RequestStop
+from pages.manual_chat.harness import UPDATE, ToolGuard
 from pages.manual_chat.llm import PROVIDER_CODEX
 
 
-# This display-only tool has no project, file or shell access.
-UPDATE = {
-    "name": "report_progress",
-    "description": "Show a short public update about the edit being prepared.",
-    "parameters": {
-        "type": "object",
-        "properties": {"update": {"type": "string", "maxLength": 160}},
-        "required": ["update"], "additionalProperties": False,
-    },
-}
 PROGRESS = """
 Before drafting, call report_progress once with a brief, user-facing sentence
 in the user's language naming the concrete edit you are preparing. For example,
@@ -138,8 +129,9 @@ class ModelRequest(RequestStop):
         self._record("connecting")
         self.client.on_activity = self._record
         try:
+            guard = ToolGuard()
             return self.client.chat(PROGRESS + system, messages, tools=[UPDATE], on_text=receive,
-                                    dispatch=self._report, budget=3)
+                                    dispatch=lambda call: guard.run(call, self._report))
         finally:
             self.client.on_activity = None
 

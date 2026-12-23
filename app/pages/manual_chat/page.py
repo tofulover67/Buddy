@@ -70,7 +70,6 @@ from .config import (
     default_data_paths,
     history_limit,
     llm_client_from_settings,
-    max_steps_limit,
     migrate_legacy_settings,
 )
 from .conversation import (
@@ -99,7 +98,7 @@ from .workspace import WorkspaceMixin
 PICTURE_FILTER = "Pictures (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.tif *.tiff);;All files (*)"
 PICTURE_ENDINGS = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff")
 MANUAL_POLL_MS = 15     # how often a question waiting for the manual looks whether it's loaded
-WAIT_NOTE_S = 10        # a provider silent this long is said to be waited for (_wait_tick)
+WAIT_NOTE_S = 10        # show elapsed request time after a quiet spell
 STREAM_MS = 70          # how often an answer being written is redrawn
 EXPORT_FILTER = "Markdown (*.md);;Text files (*.txt)"
 
@@ -117,6 +116,8 @@ CHECKUP_FOLLOWUPS = {
 class _AgentWorker(QThread):
     done = Signal(object)
     progress = Signal(str)
+    public_summary = Signal(str)
+    show_thinking = False
     delta = Signal(object)      # a piece of the answer as it's written; None: clear what came so far
 
     def __init__(self, agent, question, history, images=None, stream=False, summary="", fold=0):
@@ -143,6 +144,7 @@ class _AgentWorker(QThread):
                     self._question, self._history, progress=self.progress.emit, images=self._images,
                     on_text=self.delta.emit if self._stream else None, cancelled=lambda: self._stop,
                     summary=self._summary, fold=self.fold,
+                    on_summary=self.public_summary.emit if self.show_thinking else None,
                 )
         except Exception as e:  # noqa: BLE001 - surfaced in the transcript
             result = AgentResult(error=f"Unexpected failure: {e!r}")
@@ -190,13 +192,16 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
         self._stream_timer = QTimer(self)
         self._stream_timer.setSingleShot(True)
         self._stream_timer.timeout.connect(self._push_stream)
-        # While a question is out: says how long the provider has been
-        # silent, once that is long enough to look like a hang (_wait_tick).
+        self._preview_timer = QTimer(self)
+        self._preview_timer.setSingleShot(True)
+        self._preview_timer.timeout.connect(self._push_preview)
+        self._preview = ""
+        self._recent_steps = []
         self._wait_timer = QTimer(self)
         self._wait_timer.setInterval(1000)
         self._wait_timer.timeout.connect(self._wait_tick)
         self._heard = 0.0
-        self._waiting_on = ""
+        self._started = 0.0
         self._sending = False
         self._thinking = ""
         self._pending_question = ""
@@ -241,6 +246,7 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
         self._push_revert()
         self._push_offer()
         self.emit("thinking", {"on": self._sending, "message": self._thinking})
+        self._push_preview()
         self._push_stream()
 
     # ------------------------------------------------------------- wiring
@@ -381,16 +387,14 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
         edition = resolve_info(controller) if controller else None
         # host.registry rather than importing registry.py - that module
         # imports this page, so importing it back would be a cycle.
-        return ManualAgent(
+        agent = ManualAgent(
             self._retriever,
             llm,
             connect_resolve=self._resolve_source(),
             registry=getattr(self.host, "registry", None),
             allow_writes=allow_writes,
-            max_steps=max_steps_limit(self.settings),
-            long_tasks=self.settings.get("long_tasks") is True,
             operations=self._job_catalog(),
-            previous_edits={kind: card.source_draft for kind, card in self._edit_cards.items() if card.draft},
+            previous_edits=self._pending_edits(),
             # From the file each time, like the consent above: an edit in
             # Settings or a text editor applies to the next question.
             instructions=instructions_for_prompt(self.ask_folder),
@@ -399,6 +403,9 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
             allow_reads=allow_reads,
             followups=bool(self.settings.get("suggest_followups", True)),
         )
+        if agent.editor and allow_reads:
+            agent.editor.share_names = self.settings.get("share_fusion_names") is True
+        return agent
 
     def _ask_to_read_project(self):
         """Once, before a question to a cloud model with Resolve connected:
@@ -409,10 +416,12 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
                 or self._read_declined == llm.destination or llm.validate()):
             return
         where = llm.label + ("" if llm.destination in (llm.provider, llm.label.lower()) else f" ({llm.destination})")
+        extra = ("\n\n" + tr("Fusion inspections also send node names from your computer to this provider. You can turn this off in Settings > AI > Chat assistant.")
+                 if self.settings.get("share_fusion_names") is True else "")
         if confirm(self.window(), "Let Ask Buddy read your project?",
                    tr("To answer questions about your project, Ask Buddy reads its settings, timeline, clip and "
                       "marker names and sends what it reads to {where} along with your question. Allow that? "
-                      "You can change it any time in Settings > AI.").replace("{where}", where),
+                      "You can change it any time in Settings > AI.").replace("{where}", where) + extra,
                    ok="Allow", cancel="Not now"):
             self._save("project_read_consent", llm.destination)
         else:
@@ -685,8 +694,7 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
             images = [p.for_model() for p in sent]
         else:
             previews, views, images = self._pictures_again(replaced)
-        self._ask(question, images, previews, views, focus=bool((payload or {}).get("focus")),
-                  share_names=(payload or {}).get("share_names") is True)
+        self._ask(question, images, previews, views, focus=bool((payload or {}).get("focus")))
 
     def on_regenerate(self, _payload=None):
         """The last question, asked again: its answer comes off the
@@ -742,7 +750,7 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
             images.append({"mime": pictures.MIME, "data": base64.b64encode(data).decode("ascii")})
         return previews, views, images
 
-    def _ask(self, question, images, previews, views, focus=False, share_names=False):
+    def _ask(self, question, images, previews, views, focus=False):
         """Put the question in the conversation and start the worker on it."""
         if self._retriever is None:
             self._load_manual_now()
@@ -755,20 +763,23 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
         self._append(YOU, question, images=previews, raw=True, views=views, asked=True)
         self._push_pictures()
         self._draft = ""
-        self._waiting_on = llm_client_from_settings(self.settings).label
         self._set_sending(True)
 
         chat = self.chats.current
         agent = self._build_agent(prefetch_focus=focus)
         if getattr(agent, "editor", None) and agent.allow_reads:
-            agent.editor.share_names = share_names
             agent.editor.focus = self._fusion_focus
+        if getattr(agent, "editor", None):
+            agent.editor.built_artwork = self._built_artwork
         self._worker = _AgentWorker(agent, question,
                                     self.chats.history_for_model(), images=images or None,
                                     stream=bool(self.settings.get("stream_answers", True)),
                                     summary=chat.summary, fold=self.chats.to_fold())
         self._worker.done.connect(self._on_done)
         self._worker.progress.connect(self._on_progress)
+        if self.settings.get("show_thinking") is True:
+            self._worker.show_thinking = True
+            self._worker.public_summary.connect(self._on_summary)
         self._worker.delta.connect(self._on_delta)
         self._worker.finished.connect(self._clear_worker)
         self._worker.start()
@@ -785,6 +796,31 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
             self._heard = time.monotonic()
             self._thinking = message
             self.emit("thinking", {"on": True, "message": message})
+            if self.settings.get("show_thinking") is True:
+                if not message.startswith(("Thinking…", "Thinking (step ")):
+                    self._recent_steps = [*self._recent_steps[-2:], message[:300]]
+                self._push_preview()
+
+    def _on_summary(self, piece):
+        """Ephemeral public updates, separate from the draft and chat history."""
+        if (not self._sending or self._editing or self._from_a_stopped_worker()
+                or self.settings.get("show_thinking") is not True):
+            return
+        self._heard = time.monotonic()
+        self._preview = (self._preview + piece)[-6000:]
+        if not self._preview_timer.isActive():
+            self._preview_timer.start(STREAM_MS)
+
+    def _push_preview(self):
+        # Models without summaries still have the same live tool activity.
+        steps = [tr(s) for s in self._recent_steps if s != self._thinking]
+        self.emit("thinkingPreview", self._preview.strip() or "\n".join(steps))
+
+    def _clear_preview(self):
+        self._preview_timer.stop()
+        self._preview = ""
+        self._recent_steps.clear()
+        self.emit("thinkingPreview", "")
 
     def _on_delta(self, piece):
         """A piece of the answer as the model writes it (None: what came so
@@ -837,21 +873,22 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
             worker.deleteLater()
 
     def _wait_tick(self):
-        """A provider that has gone quiet - a rate limit it is making the
-        request wait out, a server that stopped answering - looks exactly
-        like Buddy having hung: the dots, and nothing else, for as long as
-        the request's timeout. Past WAIT_NOTE_S the dots say who is being
-        waited for and for how long, so it reads as what it is, with Stop
-        beside it."""
+        """Show total elapsed time without implying a connection problem."""
         if not self._sending:
             return self._wait_timer.stop()
-        quiet = int(time.monotonic() - self._heard)
-        if quiet >= WAIT_NOTE_S and not self._draft:
-            self.emit("thinking", {"on": True, "message": f"Still waiting for {self._waiting_on} ({quiet} s)…"})
+        now = time.monotonic()
+        if self._editing or self._draft or now - self._heard < WAIT_NOTE_S:
+            return
+        minutes, seconds = divmod(int(now - self._started), 60)
+        self._thinking = tr("Working on your request…") + f" · {minutes}:{seconds:02d}"
+        self.emit("thinking", {"on": True, "message": self._thinking})
+        if self._recent_steps:
+            self._push_preview()
 
     def _set_sending(self, sending: bool):
         self._sending = sending
-        self._heard = time.monotonic()
+        self._started = self._heard = time.monotonic()
+        self._clear_preview()
         if sending:
             self._wait_timer.start()
         else:
@@ -891,11 +928,13 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
                 error += ("\n\nOpenCode has two kinds of key. One from a Go subscription only works with the "
                           "OpenCode Go provider, and a pay-as-you-go one only with OpenCode: if this key is "
                           "right, choose the other of the two in Settings > AI > Chat assistant.")
-            if self._pending_pictures:
+            if self._pending_pictures and not result.paused:
                 error += ("\n\nThis question had a picture. If the model can't read images, choose one that "
                           "can in Settings > AI > Chat assistant (a \"vision\" model – most recent GPT, Claude and "
                           "Gemini models can; for Ollama, e.g. gemma3 or llava) – or ask without it.")
-            self._append(ERROR, error, error=True, copyable=True)
+            self._append(ERROR, error, trace=result.tool_log, error=True, copyable=True)
+            if result.paused and result.edits:
+                self._show_edits(result.edits)
             self._push_controls()
             return
 

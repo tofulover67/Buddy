@@ -76,7 +76,7 @@ class Graph(Comp):
         tool = super().AddTool(kind, *pos)
         if kind == "BezierSpline":
             tool.GetKeyFrames = lambda: tool.keyframes
-        if kind == "RectangleMask":
+        if kind in ("RectangleMask", "EllipseMask"):
             tool.Mask = Output(tool, "Mask")
         return tool
 

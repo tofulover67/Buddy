@@ -75,7 +75,7 @@ class CodexTests(unittest.TestCase):
             self.server.receive.side_effect = [event("item/started", item=dict(type=kind)), *answer("ignored")]
             dispatch = Mock()
             with self.assertRaises(LLMError):
-                codex._answer(self.server, "thread", "turn", set(), None, dispatch, None, 60, None)
+                codex._answer(self.server, "thread", "turn", set(), None, dispatch, 60, None)
             dispatch.assert_not_called()
 
     def test_history_image_and_stream(self):
@@ -93,8 +93,32 @@ class CodexTests(unittest.TestCase):
         self.assertEqual(start.kwargs["config"]["web_search"], "disabled")
         self.assertEqual(start.kwargs["environments"], [])
         self.assertEqual(start.kwargs["sandbox"], "read-only")
+        self.assertNotIn("summary", turn.kwargs)
         self.assertIn("previous", turn.kwargs["input"][0]["text"])
         self.assertEqual(turn.kwargs["input"][-1]["url"], "data:image/png;base64,example")
+
+    def test_public_summaries_only_for_the_active_turn(self):
+        def piece(text, index=0):
+            return event("item/reasoning/summaryTextDelta", itemId="one", summaryIndex=index, delta=text)
+
+        other = piece("unrelated")
+        other["params"]["turnId"] = "other"
+        elsewhere = piece("unrelated")
+        elsewhere["params"]["threadId"] = "other"
+        self.server.receive.side_effect = [
+            other, elsewhere, event("item/reasoning/textDelta", delta="ignored"),
+            piece("Checking "), piece("timing"), piece("Preparing layers", 1),
+            event("item/completed", item=dict(type="reasoning", id="one", content=["ignored"],
+                                              summary=["Checking timing", "Preparing layers"])),
+            event("item/completed", item=dict(type="reasoning", id="two", content=["ignored"],
+                                              summary=["Checking layers"])),
+            *answer("Ready")]
+        updates, output = [], []
+        result = self.client.chat("Guide", QUESTION, on_text=output.append, on_summary=updates.append)
+        self.assertEqual(self.server.call.call_args.kwargs["summary"], "auto")
+        self.assertEqual("".join(updates).strip(), "Checking timing\n\nPreparing layers\n\nChecking layers")
+        self.assertEqual(output, ["Ready"])
+        self.assertEqual(result.content, "Ready")
 
     def test_long_edit_renews_only_on_progress_for_its_own_turn(self):
         from pages.buddy_edit.activity import ModelRequest
@@ -162,28 +186,35 @@ class CodexTests(unittest.TestCase):
         offered = self.server.call.call_args_list[0].kwargs["dynamicTools"]
         self.assertNotIn("propose_action", [t["name"] for t in offered])
 
-    def test_rejects_unoffered_tools_and_budget_overruns(self):
-        for name in ("propose_action", "search_manual"):
-            self.server.receive.side_effect = [tool(name)]
-            self.server.call.side_effect = [self.start, dict(turn=dict(id="turn"))]
-            dispatch = Mock()
-            with self.assertRaises(LLMError):
-                self.client.chat("", QUESTION, [dict(name="search_manual", description="", parameters={})],
-                                 dispatch=dispatch, budget=0 if name == "search_manual" else 10)
-            dispatch.assert_not_called()
+    def test_rejects_unoffered_tools(self):
+        self.server.receive.side_effect = [tool("propose_action")]
+        dispatch = Mock()
+        with self.assertRaises(LLMError):
+            self.client.chat("", QUESTION, [dict(name="search_manual", description="", parameters={})],
+                             dispatch=dispatch)
+        dispatch.assert_not_called()
 
-    def test_extended_chat_allows_progress_beyond_the_fixed_budget(self):
+    def test_callback_loop_pause_has_redacted_trace(self):
+        retriever = Mock()
+        retriever.search.return_value = []
+        self.server.receive.side_effect = [tool() for _ in range(4)]
+        result = ManualAgent(retriever, self.client).ask("Check the manual.")
+        self.assertTrue(result.paused)
+        self.assertIn("same result", result.error)
+        self.assertEqual(result.tool_log, ["search_manual"] * 4)
+
+    def test_chat_allows_progress_beyond_former_limit_by_default(self):
         retriever = Mock()
         retriever.search.return_value = []
         events = []
-        for i in range(23):
+        for i in range(50):
             msg = tool()
             msg["params"]["arguments"] = dict(query=f"topic {i}")
             events.append(msg)
         self.server.receive.side_effect = [*events, *answer("Done.")]
-        result = ManualAgent(retriever, self.client, long_tasks=True).ask("Check the manual.")
+        result = ManualAgent(retriever, self.client).ask("Check the manual.")
         self.assertEqual(result.answer, "Done.")
-        self.assertEqual(retriever.search.call_count, 23)
+        self.assertEqual(retriever.search.call_count, 50)
 
     def test_connection_ping(self):
         self.server.receive.side_effect = [tool("ping")]

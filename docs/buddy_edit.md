@@ -38,6 +38,45 @@ Match reference compares trimmed luminance, spread, channel balance and chroma. 
 
 The preview uses a small display-referred RGB image. The LUTs operate within 0–1 and can clip values outside that range. Check the actual working space at the node, especially in colour-managed projects. Log, HDR, tracked windows, spatial masks, noise reduction, grain and native effect controls are outside this preview.
 
+## Fusion node support
+
+Ask Buddy can look up a node without opening a project. Try “Which should I use
+for a green screen?” or “How does Soft Glow's threshold work?” The reference
+loads matching entries and focused passages from your local manual. A reference
+entry can describe features your edition does not have.
+
+With project reads enabled on Windows, ask for a specific edit, for example
+“Add a soft glow to the title before it merges over the footage” or “Add gentle
+turbulence to the particle stream.” Buddy can inspect the graph without a
+selection. It shows the exact connection and proposed controls before applying.
+Each chain contains up to eight effects on one image, vector shape, particle
+or 3D connection. Particle effects stay in series. Edits to existing nodes
+affect every use of that node. Review shared branches carefully.
+
+For a new scene, open a Fusion composition and describe what to build.
+An unused MediaOut is enough. Ask Buddy can create individual tools or
+connect up to 40 new nodes, including masks, generators, 3D primitives,
+materials, textures, lights, cameras, particle streams, USD and renderers.
+Ask for animation as part of the same draft. For example, “Extrude a star,
+give it a blue material and turn it 90 degrees over one second.”
+You can also ask Buddy to connect existing nodes or add a new mask to a
+free input. Buddy checks port types, rejects cycles and leaves occupied
+inputs alone. Use a serial insert to add an effect to an occupied wire.
+Particle outputs can feed only one consumer. **Build Fusion graph**
+shows the connections and settings. Check whether the proposal uses an
+empty output, leaves a separate branch, or adds a Merge over the existing
+image. Choose **Review in Fusion** and confirm **Apply**. You can then ask
+for changes to individual supported controls.
+
+Buddy accepts bounded numbers, point coordinates, selected whole-number
+settings and plain title text. Text+, Text3D, sText and the first MultiText
+entry accept plain wording when the text input is free. The existing words
+stay local for review. The Inspector can further restrict these edits. Existing curves, modifiers, expressions and connections
+stay protected. Buddy checks the graph again, saves a local backup and groups
+changes for Undo. Rescan after applying. Check the result in the viewer and
+play particle simulations from the beginning. Analysis buttons, scripts, files,
+external plug-ins and arbitrary graph routing are outside this workflow.
+
 ## Fusion
 
 ### Working on an open composition in Ask Buddy

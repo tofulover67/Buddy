@@ -22,7 +22,6 @@ except ImportError:
 class ActivityTests(unittest.TestCase):
     def test_reset_and_retry_keep_elapsed_time_and_forward_live_stream(self):
         client = Mock(model="Example")
-        request = ModelRequest(client)
         stream = []
         states = []
 
@@ -34,7 +33,11 @@ class ActivityTests(unittest.TestCase):
             return Reply(content="next")
 
         client.chat.side_effect = chat
-        with patch("pages.buddy_edit.activity.time.monotonic", return_value=request.started + 65):
+        # Use exact clock readings on both sides of the elapsed-time subtraction.
+        with patch("pages.buddy_edit.activity.time") as clock:
+            clock.monotonic.return_value = 100.0
+            request = ModelRequest(client)
+            clock.monotonic.return_value = 165.0
             request.chat("test", [], on_text=stream.append)
             request.chat("retry", [])
         self.assertEqual(stream, ["first", None, "next"])
@@ -182,7 +185,9 @@ class PanelTests(unittest.TestCase):
         release = threading.Event()
         self.addCleanup(release.set)
 
-        def stream(system, messages, on_text, tools, dispatch, budget):
+        def stream(system, messages, on_text, tools, dispatch):
+            for i in range(5):
+                dispatch(ToolCall(str(i), "report_progress", {"update": f"Checking layer {i}"}))
             dispatch(ToolCall("id", "report_progress", {"update": "Preparing <b>neutral</b> tones."}))
             on_text('{"exposure":0.25,')
             release.wait(15)

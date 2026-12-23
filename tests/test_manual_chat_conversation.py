@@ -287,7 +287,17 @@ class HelpAndConfigTests(unittest.TestCase):
     def test_limits_are_clamped(self):
         self.assertEqual(config.history_limit({"history_turns": 999}), config.MAX_HISTORY_TURNS)
         self.assertEqual(config.history_limit({"history_turns": "junk"}), config.DEFAULT_HISTORY_TURNS)
-        self.assertEqual(config.max_steps_limit({"max_steps": 0}), config.DEFAULT_MAX_STEPS)
+        self.assertNotIn("max_steps", config.DEFAULTS)
+        self.assertNotIn("long_tasks", config.DEFAULTS)
+
+    def test_retire_tool_limits_without_changing_consent(self):
+        class Options(dict):
+            def save(self):
+                self.saved = True
+        saved = Options(max_steps=20, long_tasks=False, allow_project_writes=False)
+        config.migrate_legacy_settings(saved)
+        self.assertTrue(saved.saved)
+        self.assertEqual(saved, {"allow_project_writes": False})
 
     def test_legacy_single_key_moves_to_its_provider(self):
         class S(dict):
