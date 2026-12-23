@@ -4,6 +4,7 @@ the sentence (text_animator/word_by_word.py), and Space words on the tab
 
 import os
 import unittest
+from unittest.mock import patch
 
 import _paths  # noqa: F401
 
@@ -54,6 +55,24 @@ class LayoutTests(unittest.TestCase):
                     self.assertAlmostEqual(got[0], expected[0], places=6)
                     self.assertAlmostEqual(got[1], expected[1], places=6)
                 self.assertAlmostEqual(placed.widest, one["w"], places=6)
+
+    def test_line_step_survives_a_change_in_fallback_metrics(self):
+        cm = self.cm
+        for cached in (cm._px_per_size, cm._text_metrics):
+            cached.cache_clear()
+            self.addCleanup(cached.cache_clear)
+        with patch.object(cm, "font_vertical_metrics", return_value=(1.0, .362, 0.0)):
+            cm._px_per_size("Arial", "Regular")
+        with patch.object(cm, "font_vertical_metrics", return_value=(1.0, .349, 0.0)):
+            words = self.words("Happy young typing today")
+            for count in ("2", "3"):
+                with self.subTest(lines=count):
+                    placed = self.wbw.layout(words, count, ASPECT)
+                    sentence = "\n".join(" ".join(words[k].text for k in row) for row in placed.lines)
+                    box = cm.text_box("Arial", sentence, .08)
+                    self.assertAlmostEqual(box["h"], int(count) * cm.TEXT_PLUS_HEIGHT * .08, places=9)
+                    for (_, y), (_, expected) in zip(self.edges(placed, words), box["lines"]):
+                        self.assertAlmostEqual(y, .5 + expected * ASPECT, places=9)
 
     def test_lines_are_as_even_as_they_can_be(self):
         placed = self.wbw.layout(self.words("a b c extraordinarily"), "2", ASPECT)

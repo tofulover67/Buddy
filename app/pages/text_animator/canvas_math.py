@@ -369,20 +369,20 @@ def _text_metrics(font_name: str, style: str, text: str, line_spacing: float, be
     (y down). `below`: the face's baseline() - an argument so a newly measured one is
     never answered from the cache. See text_box()."""
     metrics = QFontMetricsF(_measure_font(font_name, style))
-    ascent, descent, _gap = (v * _MEASURE_PX for v in font_vertical_metrics(font_name, style))
+    ascent, descent, _gap = font_vertical_metrics(font_name, style)
     lines = (text or " ").split("\n")
-    step = (ascent + descent) * line_spacing
-    first = below * _MEASURE_PX - (len(lines) - 1) * step / 2          # the lines, centred on the one line's place
-    origins, widths = [], []
-    for i, line in enumerate(lines):
-        width = metrics.horizontalAdvance(line)
-        widths.append(width)
-        origins.append((-width / 2, first + i * step))                 # each line centred on its own width
-    k = _MEASURE_SIZE * _px_per_size(font_name, style) / _MEASURE_PX   # measured px -> composition width
+    px = _MEASURE_SIZE * _px_per_size(font_name, style)
+    # Qt's fallback metrics can change after the pixel scale was cached.
+    # Text+ fixes the line height in frame units. Only the division above
+    # and below the baseline depends on the face's current proportions.
+    height = _MEASURE_SIZE * TEXT_PLUS_HEIGHT
+    span = (len(lines) - 1) * height * line_spacing
+    first = below * px - span / 2
+    top = first - height * ascent / (ascent + descent)
+    widths = [metrics.horizontalAdvance(line) * px / _MEASURE_PX for line in lines]
     widest = max(widths)
-    top, bottom = first - ascent, origins[-1][1] + descent
-    return (_MEASURE_PX * k, -widest / 2 * k, top * k, widest * k, (bottom - top) * k,
-            tuple((x * k, y * k) for x, y in origins))
+    origins = tuple((-width / 2, first + i * height * line_spacing) for i, width in enumerate(widths))
+    return px, -widest / 2, top, widest, height + span, origins
 
 
 def text_box(font_name: str, text: str, size: float, style: Optional[str] = None,
