@@ -54,6 +54,11 @@ class FlowTests(unittest.TestCase):
             self.assertIn("V03WristAngle = BezierSpline", text)
         self.assertNotIn("Underlay", vector_comp.setting(drawing, (1280, 720), 100))
 
+    def test_section_covers_earlier_grid_in_live_and_saved_layouts(self):
+        grid = tile("Windows", repeat=[8, 4, 36, 48], section="House")
+        layout = self.compare_layouts(scene(grid, tile("Door", section="House")))
+        self.assertLess(next(iter(layout.frames.values()))[0], layout.nodes["V01WindowsMask1"][0])
+
     def test_flat_sections_span_earlier_contours_and_preserve_paint_order(self):
         dots = dict(name="Rivets", path="M0 0 L20 50 L40 0 Z "*8, fill="#778899", section="Hull")
         drawing = scene(dots, tile("Panel", section="Hull"), tile("Glass", section="Cabin"),

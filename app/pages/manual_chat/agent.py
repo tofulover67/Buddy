@@ -496,7 +496,8 @@ class ManualAgent:
             self._system += ops.RULES + "\n" + "\n".join(
                 f"{key} [{op.tool}] {op.label}" for key, op in self.operations.items())
         self.editor = None
-        if any(t.tool_id == "buddy_edit" and t.is_available for t in self.tools):
+        if any(getattr(cls, "tool_id", None) == "manual_chat" and getattr(cls, "editing_available", False)
+               and not getattr(cls, "is_placeholder", False) for _, cls in registry or ()):
             from . import edit_tools
             self.editor = edit_tools.EditTools(previous_edits if self.allow_reads else {
                 k: v for k, v in (previous_edits or {}).items() if k not in ("nodes", "motion", "effects", "graph", "layout")})
@@ -784,6 +785,13 @@ class ManualAgent:
                 result.passages.extend(excerpts)
                 result.events.append(ToolEvent(call.name, data.get("name", "Fusion node search")))
                 return json.dumps(data, ensure_ascii=False)
+            if self.editor and call.name == "search_models":
+                from pages.buddy_edit import model_assets
+                self._say("Searching Poly Haven for CC0 models…")
+                matches = model_assets.search(call.arguments["query"])
+                self.editor.offered_models.update(row["id"] for row in matches)
+                result.events.append(ToolEvent(call.name, f"Poly Haven · {len(matches)} CC0 models"))
+                return json.dumps(dict(provider="Poly Haven", license="CC0", models=matches))
             if self.editor and call.name == "fusion_skill":
                 from .fusion_skills import GUIDES
                 if set(call.arguments) != {"topic"} or call.arguments["topic"] not in GUIDES:
@@ -819,6 +827,9 @@ class ManualAgent:
                 draft = self.editor.validate(call.arguments)
                 result.edits[draft.kind] = draft
                 result.events.append(ToolEvent(call.name, f"Prepared {draft.kind} draft"))
+                if draft.models:
+                    return ("Model scene ready for local review. Nothing downloaded or applied yet. "
+                            "Credit Poly Haven. " + " ".join(draft.models.describe()))
                 if draft.kind == "layout":
                     return (f"Prepared a layout for {len(draft.plan.positions)} nodes in "
                             f"{len(draft.plan.groups)} colored groups. Awaiting local review. No changes applied.")

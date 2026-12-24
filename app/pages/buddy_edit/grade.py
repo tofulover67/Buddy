@@ -12,7 +12,7 @@ LIMITS = {"exposure": (-1.5, 1.5), "warmth": (-.25, .25), "tint": (-.2, .2),
           "contrast": (.6, 1.6), "saturation": (0, 2)}
 NEUTRAL = dict(exposure=0, warmth=0, tint=0, contrast=1, saturation=1)
 NODES = ("Exposure", "Balance", "Contrast", "Saturation")
-SKILL = """You are Buddy Edit's Color assistant. Translate the request into global
+SKILL = """You are Ask Buddy's Color assistant. Translate the request into global
 ASC CDL adjustments. Return only a JSON object containing all five finite numbers.
 Neutral example: {"exposure":0,"warmth":0,"tint":0,"contrast":1,"saturation":1}.
 Exposure is log2 signal gain, positive brightens. Warmth boosts red and cuts

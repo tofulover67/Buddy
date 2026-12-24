@@ -1,4 +1,4 @@
-"""Buddy Edit keeps the pending draft in Python, separate from Ask Buddy's chats."""
+"""Shared edit state and review handlers used by the Ask Buddy workspace."""
 import json
 import os
 import threading
@@ -21,7 +21,7 @@ from .color_page import ColorMixin
 
 class BuddyEditPage(MotionMixin, LiveMixin, ColorMixin, WebToolPage):
     tool_id = "buddy_edit"
-    display_name = "Buddy Edit"
+    display_name = "Ask Buddy"
     category = "Ask"
     web_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
     progressed = Signal(object, object, bool, str)
@@ -149,8 +149,6 @@ class BuddyEditPage(MotionMixin, LiveMixin, ColorMixin, WebToolPage):
         if self.busy or not isinstance(payload, str) or not payload.strip():
             return
         client = llm_client_from_settings(self.settings, max_tokens=1800 if self.color else 8192)
-        if not self.color and client.local:
-            client.timeout = max(client.timeout, 480)
         self.request = payload.strip()[:3000]
         if problem := client.validate():
             self.note = problem + " Check Settings → AI → Chat assistant."
@@ -312,7 +310,7 @@ class BuddyEditPage(MotionMixin, LiveMixin, ColorMixin, WebToolPage):
             is_portrait = self.draft[0]["kind"] == "portrait"
             if is_portrait:
                 action = "Import a full vector portrait and connect it to MediaOut on this blank Fusion clip."
-            if not confirm(self, "Apply Buddy Edit?", identity[-1] + "\n\n" + action +
+            if not confirm(self, "Apply Ask Buddy?", identity[-1] + "\n\n" + action +
                            "\nSave a copy first. Keep this composition open.", ok="Apply"):
                 return
             if not self._allowed() or fusion.inspect_target(controller, self.draft)[-1] != identity:
@@ -331,7 +329,7 @@ class BuddyEditPage(MotionMixin, LiveMixin, ColorMixin, WebToolPage):
         except Exception as exc:
             self.note = str(exc)
             if self.busy == "Building Fusion nodes…":
-                self.note += " Check the graph before retrying. You may need to undo Buddy Edit."
+                self.note += " Check the graph before retrying. You may need to undo Ask Buddy."
         finally:
             self.busy = ""
             self.web_ready()

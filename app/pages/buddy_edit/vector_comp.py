@@ -13,11 +13,15 @@ from .macro import AnimationMacro
 def _geometry(layer):
     if "path" in layer:
         return layer["path"]
-    if "rect" in layer:
-        x, y, w, h = layer["rect"]
-        return f"M{x} {y} h{w} v{h} h{-w} Z"
-    x, y, rx, ry = layer["ellipse"]
-    return f"M{x-rx} {y} a{rx} {ry} 0 1 0 {2*rx} 0 a{rx} {ry} 0 1 0 {-2*rx} 0Z"
+    x, y, w, h = layer.get("rect", layer.get("ellipse"))
+    cols, rows, dx, dy = layer.get("repeat", (1, 1, 0, 0))
+
+    def outline(cx, cy):
+        if "rect" in layer:
+            return f"M{cx} {cy} h{w} v{h} h{-w} Z"
+        return f"M{cx-w} {cy} a{w} {h} 0 1 0 {2*w} 0 a{w} {h} 0 1 0 {-2*w} 0Z"
+
+    return " ".join(outline(x+c*dx, y+r*dy) for r in range(rows) for c in range(cols))
 
 
 def _spline(name, points, linear):

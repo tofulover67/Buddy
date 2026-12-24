@@ -120,7 +120,7 @@ class CodexTests(unittest.TestCase):
         self.assertEqual(output, ["Ready"])
         self.assertEqual(result.content, "Ready")
 
-    def test_long_edit_renews_only_on_progress_for_its_own_turn(self):
+    def test_long_edit_waits_without_deadlines_and_tracks_only_its_turn(self):
         from pages.buddy_edit.activity import ModelRequest
         clock = [0]
         other = event("item/started")
@@ -128,12 +128,11 @@ class CodexTests(unittest.TestCase):
         packets = iter([(310, event("item/started")), (550, other),
                         (600, event("error", willRetry=True)), (850, event("item/reasoning/textDelta")),
                         (1200, answer("ready")[0]), (1600, answer("ready")[1]), (1610, answer("ready")[2])])
-        deadlines, stages = [], []
+        stages = []
 
         def receive(deadline):
-            deadlines.append(deadline)
+            self.assertIsNone(deadline)
             now, item = next(packets)
-            self.assertLess(now, deadline)
             clock[0] = now
             stages.append(request.snapshot()["stage"])
             return item
@@ -142,7 +141,7 @@ class CodexTests(unittest.TestCase):
         with patch.object(codex.time, "monotonic", side_effect=lambda: clock[0]):
             request = ModelRequest(self.client)
             reply = request.chat("instructions", QUESTION)
-        self.assertEqual(deadlines, [600, 910, 910, 910, 1450, 1800, 2200])
+        self.assertEqual(len(stages), 7)
         self.assertEqual(stages[:4], ["accepted", "working", "working", "retrying"])
         self.assertEqual(reply.content, "ready")
         self.assertIsNone(self.client.on_activity)
@@ -164,11 +163,13 @@ class CodexTests(unittest.TestCase):
         self.assertNotIn("Drafting", reply.content)
         self.assertNotIn("Hill", str(self.server.send.call_args))
 
-    def test_reports_quiet_turn_and_terminal_error(self):
-        self.server.receive.side_effect = codex._TimedOut()
-        with self.assertRaisesRegex(LLMError, "300 seconds without progress"):
-            self.client.chat("instructions", QUESTION)
-        self.server.call.side_effect = [self.start, dict(turn=dict(id="turn"))]
+    def test_quiet_chat_has_no_deadline(self):
+        self.server.receive.side_effect = answer("Ready")
+        self.assertEqual(self.client.chat("instructions", QUESTION).content, "Ready")
+        for call in self.server.receive.call_args_list:
+            self.assertEqual(call.args, (None,))
+
+    def test_reports_terminal_error(self):
         self.server.receive.side_effect = [event("error", willRetry=False)]
         with self.assertRaisesRegex(LLMError, "could not answer"):
             self.client.chat("instructions", QUESTION)
@@ -185,6 +186,21 @@ class CodexTests(unittest.TestCase):
         self.assertEqual(self.server.call.call_count, 2)
         offered = self.server.call.call_args_list[0].kwargs["dynamicTools"]
         self.assertNotIn("propose_action", [t["name"] for t in offered])
+
+    def test_correction_stays_in_the_same_turn_and_skips_invalid_call(self):
+        retriever = Mock()
+        retriever.search.return_value = []
+        bad = tool("fusion_reference")
+        bad["params"]["arguments"] = {"private": "value"}
+        self.server.receive.side_effect = [tool(), bad, tool(), *answer("Done.")]
+        result = ManualAgent(retriever, self.client, registry=[]).ask("Look up a node.")
+        self.assertEqual(result.answer, "Done.")
+        self.assertEqual(result.tool_log, ["search_manual"] * 2)
+        self.assertEqual(self.server.call.call_count, 2)
+        feedback = self.server.send.call_args_list[1].kwargs["result"]["contentItems"][0]["text"]
+        self.assertIn("fusion_reference", feedback)
+        self.assertIn("query", feedback)
+        self.assertNotIn("private", feedback)
 
     def test_rejects_unoffered_tools(self):
         self.server.receive.side_effect = [tool("propose_action")]
@@ -219,6 +235,7 @@ class CodexTests(unittest.TestCase):
     def test_connection_ping(self):
         self.server.receive.side_effect = [tool("ping")]
         self.assertTrue(self.client.test()[0])
+        self.assertIsNotNone(self.server.receive.call_args.args[0])
 
 
 class ServerTests(unittest.TestCase):
@@ -245,4 +262,7 @@ class ServerTests(unittest.TestCase):
         stop = RequestStop()
         with stop.watching(), self.assertRaises(LLMCancelled):
             stop.cancel()
-            server.receive(time.monotonic() + 1)
+            server.receive(None)
+        server.events.put(None)
+        with self.assertRaisesRegex(LLMError, "disconnected"):
+            server.receive(None)

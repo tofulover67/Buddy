@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import base64
 import io
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 try:
     from PIL import Image, ImageOps
@@ -53,6 +53,15 @@ class Picture:
     h: int
     preview: str     # a small data: URL for the chat
     view: bytes = b""    # a JPEG to open larger
+
+    video: list | None = None  # validated by video.clean_meta
+    more: tuple[Picture, ...] = ()  # subsequent contact sheets for one logical attachment
+    source: str = field(default="", repr=False)  # pending only, never serialized
+    detailed: bool = False
+
+    @property
+    def pages(self):
+        return (self, *self.more)
 
     def for_model(self) -> dict:
         return {"mime": MIME, "data": self.data}
@@ -101,10 +110,15 @@ def prepare(data: bytes) -> Picture:
         image = flat
     else:
         image = image.convert("RGB")
-    image = _fit(image, MAX_SIDE, MAX_PIXELS)
+    return from_rgb(image)
+
+
+def from_rgb(image, *, max_bytes=MAX_BYTES, max_side=MAX_SIDE):
+    """Encode an upright RGB still or video contact sheet for the same provider limits."""
+    image = _fit(image, max_side, MAX_PIXELS)
     for quality in QUALITIES:
         out = _jpeg(image, quality)
-        if len(out) <= MAX_BYTES:
+        if len(out) <= max_bytes:
             break
     else:
         raise PictureError("That picture couldn't be made small enough to send.")

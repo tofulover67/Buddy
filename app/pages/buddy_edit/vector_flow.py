@@ -6,6 +6,8 @@ live view and pixel centres in saved settings.
 """
 import re
 
+from .vectors import contour_count
+
 
 def title(label):
     words = re.findall("[A-Za-z0-9]+", label)
@@ -77,7 +79,7 @@ class Flow:
         # A streamed layer is compiled on its own. Account for earlier rows
         # of the same section using only the validated contour counts.
         for previous in layers[start:i]:
-            contours = previous.get("path", "M").count("M")
+            contours = contour_count(previous)
             left = min(left, -2*(contours+1))
             first -= 2
         color = _COLORS[start % len(_COLORS)]

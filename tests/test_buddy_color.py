@@ -93,7 +93,7 @@ class ColorWrites(unittest.TestCase):
         self.graph.GetNodeLabel.return_value = ""
         self.version = "Original"
         self.item.GetCurrentVersion.side_effect = lambda: dict(versionName=self.version, versionType=0)
-        self.item.GetVersionNameList.return_value = ["Original", "Buddy Edit 1"]
+        self.item.GetVersionNameList.return_value = ["Original", "Ask Buddy 1"]
         self.item.LoadVersionByName.side_effect = self.load
         self.identity = cr.target(self.controller)[1]
 
@@ -115,7 +115,7 @@ class ColorWrites(unittest.TestCase):
                     self.graph.GetLUT.side_effect = lambda i: luts.get(i, "")
 
                     def load_template(path, mode):
-                        self.assertEqual(self.version, "Buddy Edit 2")
+                        self.assertEqual(self.version, "Ask Buddy 2")
                         self.assertEqual(os.path.basename(path), f"Serial{4+size}.drx")
                         self.assertEqual(mode, 0)
                         labels[:] = list(grade.NODES) + [""] * size
@@ -164,7 +164,7 @@ class ColorWrites(unittest.TestCase):
         self.graph.ApplyGradeFromDRX.side_effect = load_template
         identity = cr.target(self.controller, "clean.drx", True)[1]
         name = cr.apply(self.item, identity, grade.NEUTRAL, "clean.drx")
-        self.assertEqual(name, "Buddy Edit 2")
+        self.assertEqual(name, "Ask Buddy 2")
         self.assertEqual(self.version, name)
         self.assertEqual(self.item.SetCDL.call_count, 4)
 

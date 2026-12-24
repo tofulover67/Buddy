@@ -86,7 +86,7 @@ class _Server:
         while True:
             if (self.cancelled and self.cancelled()) or safe_http.request_stopped():
                 raise LLMCancelled("Stopped.")
-            if time.monotonic() >= deadline:
+            if deadline is not None and time.monotonic() >= deadline:
                 raise _TimedOut("Codex timed out. Try again.")
             try:
                 packet = self.events.get(timeout=.1)
@@ -205,10 +205,10 @@ def _inputs(messages):
     return inputs
 
 
-def chat(client, system, messages, tools, on_text, cancelled, dispatch=None, on_summary=None):
+def chat(client, system, messages, tools, on_text, cancelled, dispatch=None, on_summary=None, *, probe=False):
     specs = [dict(type="function", name=t["name"], description=t["description"],
                   inputSchema=t["parameters"]) for t in tools or []]
-    # The response's idle allowance does not extend startup or sign-in.
+    # Startup, sign-in and the Settings connection test remain bounded.
     with _server(min(client.timeout, 300), cancelled) as server:
         session = server.call(
             "thread/start", ephemeral=True, isolatedDynamicTools=True, dynamicTools=specs,
@@ -225,21 +225,16 @@ def chat(client, system, messages, tools, on_text, cancelled, dispatch=None, on_
         turn = server.call("turn/start", threadId=thread, input=_inputs(messages), **options)["turn"]["id"]
         if client.on_activity:
             client.on_activity("accepted")
+        deadline = time.monotonic() + server.timeout if probe else None
         return _answer(server, thread, turn, {s["name"] for s in specs}, on_text, dispatch,
-                       client.timeout, client.on_activity, on_summary)
+                       deadline, client.on_activity, on_summary)
 
 
-def _answer(server, thread, turn, allowed, on_text, dispatch, idle_timeout, on_activity, on_summary=None):
-    # Large drawings can take many minutes. Measure silence on this turn,
-    # ignoring housekeeping traffic, retry notices and unrelated turns.
-    deadline = time.monotonic() + idle_timeout
+def _answer(server, thread, turn, allowed, on_text, dispatch, deadline, on_activity, on_summary=None):
     text, current = "", None
     summary_part = None
     while True:
-        try:
-            event = server.receive(deadline)
-        except _TimedOut as exc:
-            raise LLMError(f"Codex timed out after {idle_timeout} seconds without progress. Try again.") from exc
+        event = server.receive(deadline)
         method, p = event.get("method"), event.get("params", {})
         if "id" in event:
             if (method != "item/tool/call" or p.get("threadId") != thread or p.get("turnId") != turn
@@ -258,7 +253,6 @@ def _answer(server, thread, turn, allowed, on_text, dispatch, idle_timeout, on_a
                 raise LLMCancelled("Stopped.")
             server.send(id=event["id"], result=dict(success=True, contentItems=[
                 dict(type="inputText", text=result)]))
-            deadline = time.monotonic() + idle_timeout
             continue
         if p.get("threadId") != thread:
             continue
@@ -280,7 +274,6 @@ def _answer(server, thread, turn, allowed, on_text, dispatch, idle_timeout, on_a
             continue
         if method in ("item/started", "item/completed", "item/reasoning/summaryTextDelta",
                       "item/reasoning/summaryPartAdded", "item/reasoning/textDelta"):
-            deadline = time.monotonic() + idle_timeout
             if on_activity:
                 on_activity("working")
         # Only the public summary channel. Raw textDelta and reasoning
@@ -302,7 +295,6 @@ def _answer(server, thread, turn, allowed, on_text, dispatch, idle_timeout, on_a
                         on_summary("\n\n" + piece)
             summary_part = None
         if method == "item/agentMessage/delta" and p.get("delta"):
-            deadline = time.monotonic() + idle_timeout
             if current != p["itemId"]:
                 if text and on_text:
                     on_text(None)

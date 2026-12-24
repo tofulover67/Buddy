@@ -15,7 +15,7 @@ FIELDS = {
 for kind in ("title", "panel"):
     FIELDS[kind].update(x=(0, 1), y=(0, 1), opacity_from=(0, 1), opacity_to=(0, 1))
 
-SKILL = """You are Buddy Edit, a Fusion compositor. Return only a JSON object
+SKILL = """You are Ask Buddy, a Fusion compositor. Return only a JSON object
 {"steps":[...]} with 1–8 steps, or {"question":"..."} for clarification or an
 unsupported request. Never claim execution. Revise the entire draft when supplied.
 Each step requires "kind", "start" and "end" (integer frame offsets 0–100000

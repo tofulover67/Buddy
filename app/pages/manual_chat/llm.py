@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Chat transport for Ask Buddy, Buddy Edit and subtitle translation.
+Chat transport for Ask Buddy and subtitle translation.
 
 Deliberately stdlib-only (urllib, not requests / google-generativeai).
 Buddy's only dependency today is PySide6, and a chat page is a poor reason
@@ -63,7 +63,8 @@ from dataclasses import dataclass, field
 from functools import partial
 
 from core import safe_http
-from .harness import CLIENT_TOOLS, INVALID, NATIVE, LLMCancelled, LLMError, ToolSet, arguments, decode_json
+from .harness import (CLIENT_TOOLS, INVALID, NATIVE, InvalidArguments, LLMCancelled,
+                      LLMError, ToolSet, arguments, decode_json)
 
 GEMINI_ENDPOINT = (
     "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -124,9 +125,7 @@ ANTHROPIC_MAX_TOKENS = 4096
 # retrieval.py: the IPv6 first attempt costs a flat ~2s per request.
 OLLAMA_BASE_URL = "http://127.0.0.1:11434/v1"
 OLLAMA_TAGS_URL = "http://127.0.0.1:11434/api/tags"
-# Local generation is far slower than a hosted API - measured on a desktop
-# GPU, one turn is 9s for gemma4:12b and 40s for qwen3:14b, and the
-# agent makes several turns per answer. 90s would time out mid-answer.
+# Allow extra time for local server setup and the Settings connection test.
 OLLAMA_TIMEOUT = 600
 LOCAL_TIMEOUT = OLLAMA_TIMEOUT
 
@@ -316,7 +315,7 @@ def _list_azure_deployments(base_url: str, api_key: str, timeout: int) -> list[s
 class ToolCall:
     id: str
     name: str
-    arguments: dict
+    arguments: dict | None  # None only until validation rejects malformed input.
     # Gemini 3 thinking models return an opaque thoughtSignature alongside
     # each functionCall part, and REJECT the next request if it isn't echoed
     # back verbatim on that same part ("Function call is missing a
@@ -426,6 +425,15 @@ def _public_summaries(message, emit):
                     emit(summary)
 
 
+def _call_arguments(raw) -> dict | None:
+    try:
+        return arguments(raw)
+    except LLMError:
+        # Keep parsing the batch so forbidden calls cannot be hidden behind
+        # bad JSON. ToolSet rejects None before dispatch, even for no-arg tools.
+        return None
+
+
 def _function(call):
     if not isinstance(call, dict) or call.get("type", "function") != "function" or call.get("namespace"):
         raise LLMError(NATIVE)
@@ -443,7 +451,9 @@ def _post(url: str, payload: dict, headers: dict, label: str, timeout: int) -> d
             return decode_json(resp.read())
     except urllib.error.HTTPError as e:
         raise _http_error(e, label)
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
+    except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as e:
+        if safe_http.request_stopped():
+            raise LLMCancelled("Stopped.") from None
         raise LLMError(f"{label}: could not reach the API ({e})")
     except (ValueError, RecursionError):
         raise LLMError(f"{label}: the API returned a response that wasn't JSON")
@@ -476,6 +486,8 @@ def _stream(url: str, payload: dict, headers: dict, label: str, timeout: int, ca
     except urllib.error.HTTPError as e:
         raise _http_error(e, label)
     except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as e:
+        if safe_http.request_stopped():
+            raise LLMCancelled("Stopped.") from None
         raise LLMError(f"{label}: could not reach the API ({e})")
 
 
@@ -488,7 +500,8 @@ class LLMClient:
 
     provider: one of the PROVIDER_* ids. base_url is only needed where
     there's no default (custom, Azure) or to point a local server at
-    another machine or port. api_version is Azure's.
+    another machine or port. api_version is Azure's. timeout bounds setup
+    and the Settings probe. Waiting for a model reply has no deadline.
     """
 
     def __init__(
@@ -598,7 +611,7 @@ class LLMClient:
                 "parameters": {"type": "object", "properties": {}, "required": []}}
         try:
             reply = self.chat("You are testing a connection. Call the ping tool.",
-                              [{"role": "user", "content": "Call the ping tool now."}], tools=[ping])
+                              [{"role": "user", "content": "Call the ping tool now."}], tools=[ping], _probe=True)
         except LLMError as exc:
             return False, str(exc)
         name = self.model or "The model"
@@ -644,7 +657,7 @@ class LLMClient:
         return list_openai_models(self.base_url, self.api_key, timeout)
 
     def chat(self, system: str, messages: list[dict], tools: list[dict] | None = None,
-             on_text=None, cancelled=None, *, dispatch=None, on_summary=None) -> Reply:
+             on_text=None, cancelled=None, *, dispatch=None, on_summary=None, on_invalid=None, _probe=False) -> Reply:
         """One request. on_text(piece) is given the answer's prose as it
         arrives (streaming); without it the reply comes whole. cancelled()
         true while streaming stops it with LLMCancelled."""
@@ -654,19 +667,30 @@ class LLMClient:
         offered = ToolSet(tools, CLIENT_TOOLS)
 
         def checked_dispatch(call):
-            offered.check(call)
+            try:
+                offered.check(call)
+            except InvalidArguments as exc:
+                if on_invalid is None:
+                    raise
+                return on_invalid(exc)
             return dispatch(call)
 
         def finish(reply):
-            for call in reply.tool_calls:
-                offered.check(call)
+            offered.check_batch(reply.tool_calls)
             reply.content = without_thinking(reply.content)
             return reply
 
         if self.provider == PROVIDER_CODEX:
             from . import codex
             callback = checked_dispatch if dispatch is not None else None
-            return finish(codex.chat(self, system, messages, tools, on_text, cancelled, callback, on_summary))
+            return finish(codex.chat(self, system, messages, tools, on_text, cancelled, callback, on_summary,
+                                     probe=_probe))
+        if _probe:
+            return finish(self._http_chat(system, messages, tools, None, None, None))
+        with safe_http.model_reply():
+            return finish(self._http_chat(system, messages, tools, on_text, cancelled, on_summary))
+
+    def _http_chat(self, system, messages, tools, on_text, cancelled, on_summary):
         if self.provider == PROVIDER_GEMINI:
             send = self._chat_gemini
         elif self.provider == PROVIDER_ANTHROPIC:
@@ -679,7 +703,7 @@ class LLMClient:
             send = partial(send, on_summary=on_summary)
         where = (self.provider, self.base_url, self.model)
         if (on_text is None and not stream_summary) or where in _NO_STREAM:
-            return finish(send(system, messages, tools))
+            return send(system, messages, tools)
         said = []
         shown = ""              # what on_text has been given of this request's answer
 
@@ -698,7 +722,7 @@ class LLMClient:
                 on_text(answer[len(shown):])
                 shown = answer
         try:
-            return finish(send(system, messages, tools, on_text=heard, cancelled=cancelled))
+            return send(system, messages, tools, on_text=heard, cancelled=cancelled)
         except LLMCancelled:
             raise
         except LLMError as e:
@@ -706,7 +730,7 @@ class LLMClient:
             if said or e.code not in NO_STREAM_CODES:
                 raise
         _NO_STREAM.add(where)
-        return finish(send(system, messages, tools))
+        return send(system, messages, tools)
 
     # ------------------------------------------------------------- gemini
 
@@ -990,7 +1014,7 @@ class LLMClient:
         for index in sorted(calls):
             call, raw = calls[index]
             if raw:
-                call.arguments = arguments(raw)
+                call.arguments = _call_arguments(raw)
             reply.tool_calls.append(call)
         if not reply.content and not reply.tool_calls:
             raise LLMError(f"Claude returned no answer{f' ({stop})' if stop else ''}.")
@@ -1063,7 +1087,7 @@ class LLMClient:
             fn = _function(call)
             reply.tool_calls.append(
                 ToolCall(id=call.get("id", ""), name=fn.get("name", ""),
-                         arguments=arguments(fn.get("arguments")))
+                         arguments=_call_arguments(fn.get("arguments")))
             )
         return reply
 

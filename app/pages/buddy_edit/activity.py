@@ -4,6 +4,7 @@ import re
 import time
 
 from core.safe_http import RequestStop
+from .vectors import MAX_SCENE_CHARS
 from pages.manual_chat.harness import UPDATE, ToolGuard
 from pages.manual_chat.llm import PROVIDER_CODEX
 
@@ -87,8 +88,6 @@ class ModelRequest(RequestStop):
         self._calls = 0
         self._update = self._text = ""
         self._codex = client.provider == PROVIDER_CODEX
-        if self._codex:
-            client.timeout = max(client.timeout, 600)
         self._record("connecting" if self._codex else "waiting")
 
     def _record(self, stage):
@@ -116,7 +115,7 @@ class ModelRequest(RequestStop):
             count = count + len(piece) if piece else 0
             if piece is None:
                 self._text = ""
-            elif piece and count <= 64000:
+            elif piece and count <= MAX_SCENE_CHARS:
                 self._text += piece
             self._progress = (self._calls, count)
             self._record("streaming" if count else "waiting")

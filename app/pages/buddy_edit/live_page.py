@@ -51,8 +51,6 @@ class LiveMixin:
                 client = llm_client_from_settings(self.settings, max_tokens=8192)
                 if problem := client.validate():
                     raise ValueError(problem)
-                if client.local:
-                    client.timeout = max(480, client.timeout)
             else:
                 build.accept(self.draft[0]["scene"])
             message = (build.label + "\n\nBuild editable vector layers directly in Fusion as they arrive. "

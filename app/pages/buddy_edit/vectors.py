@@ -4,8 +4,11 @@ import re
 
 from core.safe_http import request_stopped
 
-MAX_LAYERS = 128
-MAX_CONTOURS = 256
+# Budget the drawing inside one editable branch or macro. Each layer needs
+# a Background and Merge. Animation adds an XYPath and up to five splines.
+MAX_DRAW_NODES = 2048
+TRACK_NODES = 6
+MAX_SCENE_CHARS = 100_000  # Same as Ask Buddy's draft_edit envelope.
 
 DEFAULT_TIMING = "Frames 0 through 149 at 30 fps unless user specifies another duration."
 
@@ -21,10 +24,18 @@ Each layer has a short descriptive "name" and is either:
   "path":"M x y C ... Z" (SVG filled, closed paths; use uppercase M L Q C Z
   and plain decimal numbers only, no strokes), "ellipse":[cx,cy,rx,ry],
   or "rect":[left,top,width,height].
+  For a regular grid of identical, separate rects or ellipses with shared
+  motion, add "repeat":[columns,rows,xStep,yStep]. Counts include the first
+  shape. Steps in pixels leave gaps. Example: "rect":[40,60,8,12],
+  "repeat":[20,8,15,22] draws 160 windows with one fill and one motion track.
 - A group: "layers":[...] rendered together, children inherit parent motion.
-""" + f"""Draw back to front, first layer behind the next. Up to {MAX_LAYERS} layers total
-including groups and {MAX_CONTOURS} filled contours total (count every closed subpath).
-Use at most 4096 characters per path and 64000 for the whole scene.
+""" + f"""Draw back to front, first layer behind the next. Budget {MAX_DRAW_NODES}
+drawing nodes: 2 per layer (including groups), 1 per filled contour (each
+closed subpath or repeated shape), plus {TRACK_NODES} per animated layer or group.
+For dense scenes combine separate same-color details that move together
+into one path with multiple closed subpaths or use repeat. Keep independent
+motion and overlapping paint order intact. Animate a parent for shared motion.
+Use at most 4096 characters per path and {MAX_SCENE_CHARS} for the whole scene.
 Reserve space for every requested subject and action before adding decorative
 details. Check that each requested moving part has its own motion or inherits
 it from a group. Keep a rotating assembly together with its pivot at the axle
@@ -71,8 +82,8 @@ def ask(client, request, previous=None, feedback=""):
 
 
 def decode(raw):
-    if len(raw) > 64000:
-        raise ValueError("Keep the scene under 64000 characters.")
+    if len(raw) > MAX_SCENE_CHARS:
+        raise ValueError(f"Keep the scene within {MAX_SCENE_CHARS} characters.")
     return json.loads(raw.removeprefix("```json").removeprefix("```").removesuffix("```"))
 
 
@@ -125,22 +136,47 @@ def flatten(layers, depth=1):
             yield from flatten(layer["layers"], depth+1)
 
 
+def contour_count(layer):
+    """Number of masks for a validated shape, including its first instance."""
+    if "repeat" in layer:
+        cols, rows, _, _ = layer["repeat"]
+        return cols * rows
+    return layer.get("path", "M").count("M")
+
+
+def _check_repeat(layer, coords):
+    _numbers(layer["repeat"], 4, "Repeat")
+    cols, rows, dx, dy = layer["repeat"]
+    if any(type(n) is not int or n < 1 for n in (cols, rows)):
+        raise ValueError("Repeat needs positive integer column and row counts.")
+    x, y, w, h = coords
+    span = 2 if "ellipse" in layer else 1
+    if (cols > 1 and dx < span*w) or (rows > 1 and dy < span*h):
+        raise ValueError("Space repeated shapes at least their width and height apart.")
+    _numbers([x+(cols-1)*dx, y+(rows-1)*dy], 2, "Last repeat position")
+
+
 def validate(scene):
+    _drawing_cost(scene)
+    return scene
+
+
+def _drawing_cost(scene):
     if not isinstance(scene, dict) or set(scene) != {"background", "layers"}:
         raise ValueError("Supply a background and layers.")
     if not isinstance(scene["background"], str) or not re.fullmatch(r"#?[0-9a-fA-F]{6}", scene["background"]):
         raise ValueError("Use a six-digit hex background.")
-    contours = 0
-    for n, layer in enumerate(flatten(scene["layers"]), 1):
-        if n > MAX_LAYERS:
-            raise ValueError(f"Limit the drawing to {MAX_LAYERS} layers including groups.")
+    cost = 0
+    top = {id(layer) for layer in scene["layers"]} if isinstance(scene["layers"], list) else set()
+    for layer in flatten(scene["layers"]):
+        cost += 2
         name = layer.get("name")
         if not isinstance(name, str) or not 1 <= len(name) <= 64 or not name.isprintable():
             raise ValueError("Each layer needs a short printable name.")
         fields = set(layer) - {"name", "keys", "ease", "pivot"}
         if "section" in fields:
             label = layer["section"]
-            if ("layers" in layer or not any(layer is top for top in scene["layers"])
+            if ("layers" in layer or id(layer) not in top
                     or not isinstance(label, str) or not label.strip() or len(label) > 48
                     or not label.isprintable()):
                 raise ValueError("Use short section names on top-level shapes.")
@@ -150,17 +186,23 @@ def validate(scene):
             if not isinstance(fill, str) or not re.fullmatch(r"#?[a-fA-F0-9]{6}(?:[a-fA-F0-9]{2})?", fill):
                 raise ValueError(f"Invalid fill on {name}.")
             if fields == {"path", "fill"}:
-                contours += _path(layer["path"])
-            elif fields in ({"rect", "fill"}, {"ellipse", "fill"}):
+                cost += _path(layer["path"])
+            elif fields - {"repeat"} in ({"rect", "fill"}, {"ellipse", "fill"}):
                 coords = layer.get("rect", layer.get("ellipse"))
                 _numbers(coords, 4, name)
                 if min(coords[2:]) <= 0:
                     raise ValueError(f"Invalid size on {name}.")
-                contours += 1
+                if "repeat" in layer:
+                    _check_repeat(layer, coords)
+                cost += contour_count(layer)
             else:
                 raise ValueError(f"Use one geometry or one child array on {name}.")
-        if contours > MAX_CONTOURS:
-            raise ValueError(f"Use at most {MAX_CONTOURS} contours.")
+        if "keys" in layer:
+            cost += TRACK_NODES
+        if cost > MAX_DRAW_NODES:
+            raise ValueError(f"Drawing budget exceeded (at least {cost} nodes, limit {MAX_DRAW_NODES}). "
+                             "Combine same-color details into one path, animate their group, "
+                             "or reduce repeated contours.")
         if layer.get("ease", "smooth") not in ("linear", "smooth"):
             raise ValueError("Use linear or smooth easing.")
         if "pivot" in layer or "keys" in layer:
@@ -177,7 +219,7 @@ def validate(scene):
                         and .01 <= scale <= 8 and 0 <= opacity <= 1):
                     raise ValueError(f"Invalid key or frame order on {name}.")
                 last = t
-    return scene
+    return cost
 
 
 def step_for(scene):
@@ -198,15 +240,15 @@ def finish(client, request, scene, length=None):
     """Append one validated batch. Never replace already published layers."""
     if request_stopped():
         raise InterruptedError("Stopped.")
-    remaining = MAX_LAYERS - sum(1 for _ in flatten(scene["layers"]))
-    if remaining <= 0:
+    remaining = MAX_DRAW_NODES - _drawing_cost(scene)
+    if remaining < 3:
         raise ValueError("Drawing unfinished. Simplify the scene to leave room for more layers.")
     prompt = PROMPT + f"""
 This is the final continuation. The existing scene is locked. Compare the
 request to its actual layers and motion. Return ONLY the missing foreground
 layers inside {{"layers":[...]}} without a background. Never repeat existing
-layers. Finish all missing subjects and motion in at most {remaining} new
-layers including groups. All limits apply to the combined drawing."""
+layers. You have {remaining} drawing nodes left for missing subjects and motion.
+All limits apply to the combined drawing."""
     if length is not None:
         prompt += f" Stay within frames 0 through {length-1}."
     message = json.dumps(dict(request=request, existing=scene), separators=(",", ":"))
@@ -216,8 +258,8 @@ layers including groups. All limits apply to the combined drawing."""
             or not extra["layers"] or any(layer in scene["layers"] for layer in extra["layers"])):
         raise ValueError("Drawing unfinished. The continuation must contain only new layers.")
     combined = dict(scene, layers=scene["layers"] + extra["layers"])
-    if len(json.dumps(combined, separators=(",", ":"), ensure_ascii=False)) > 64000:
-        raise ValueError("Keep the scene under 64000 characters.")
+    if len(json.dumps(combined, separators=(",", ":"), ensure_ascii=False)) > MAX_SCENE_CHARS:
+        raise ValueError(f"Keep the scene within {MAX_SCENE_CHARS} characters.")
     step = step_for(combined)
     if length is not None and step["end"] >= length:
         raise ValueError(f"Request keys through frame {length-1} or extend the clip.")
@@ -231,7 +273,7 @@ def plan(client, request, draft, clarification=""):
         try:
             step, more = first_pass(raw)
         except (ValueError, RecursionError) as exc:
-            if attempt or len(raw) > 64000:
+            if attempt or len(raw) > MAX_SCENE_CHARS:
                 raise ValueError(f"Could not validate the vector drawing. {exc}") from exc
             previous, clarification = raw, f"Repair this format error and return the full drawing: {exc}"
         else:
@@ -240,11 +282,11 @@ def plan(client, request, draft, clarification=""):
 
 def describe(scene):
     layers = list(flatten(scene["layers"]))
-    shapes = sum("fill" in layer for layer in layers)
+    shapes = [layer for layer in layers if "fill" in layer]
     tracks = [layer for layer in layers if "keys" in layer]
-    groups = len(layers) - shapes
-    return [f"Original vector artwork · {shapes} {'shape' if shapes == 1 else 'shapes'} · "
-            f"{groups} {'group' if groups == 1 else 'groups'}",
+    groups = len(layers) - len(shapes)
+    masks = sum(contour_count(layer) for layer in shapes)
+    return [f"Original vector artwork · Shape layers {len(shapes)} · Groups {groups} · Masks {masks}",
             *[f"{layer['name']} · {len(layer['keys'])} keys · Frames {layer['keys'][0][0]}–{layer['keys'][-1][0]}"
               for layer in tracks]]
 

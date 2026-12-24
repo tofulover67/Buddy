@@ -92,7 +92,7 @@ def apply(item, expected, values, template, paths=(), *, automatic=False):
     names = item.GetVersionNameList(0)
     if not names or old not in names:
         raise ValueError("Unable to check local versions.")
-    name = next(f"Buddy Edit {i}" for i in range(1, len(names)+2) if f"Buddy Edit {i}" not in names)
+    name = next(f"Ask Buddy {i}" for i in range(1, len(names)+2) if f"Ask Buddy {i}" not in names)
     if not item.AddVersion(name, 0):
         raise ValueError("Resolve could not create a local grade version.")
     try:

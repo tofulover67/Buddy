@@ -166,7 +166,6 @@ def _material(tokens, shape):
         "nav-radius": shape["r_2xl"], "nav-hover-bg": t["surface_container_high"], "nav-hover-fg": t["primary"],
         "nav-active-bg": t["primary_container"], "nav-active-fg": t["on_primary_container"],
         "nav-active-border": t["primary"], "nav-active-weight": "600", "nav-marker": "transparent",
-        "nav-heading": t["outline"],
         # Dropdown lists (buddy.js): a surface of their own over the page.
         "pop-bg": t["surface_container"], "pop-border": t["outline_variant"],
         "pop-hover-bg": t["selection_bg"], "pop-hover-fg": t["selection_fg"],
@@ -206,7 +205,7 @@ def _davinci_modern(t, shape):
         "nav-pad": "8px 12px", "nav-size": "13px", "nav-weight": "500", "nav-radius": "8px",
         "nav-fg": dim, "nav-active-bg": active, "nav-active-fg": ensure_contrast(link, active),
         "nav-active-border": "transparent", "nav-hover-fg": text, "nav-marker": "transparent",
-        "nav-heading": dim, "tab-active-fg": link, "bubble-bg": raised,
+        "tab-active-fg": link, "bubble-bg": raised,
         "bubble-border": "transparent", "buddy-dot": accent, "buddy-text": text, "you-text": dim,
         "dot-glow": "none", "table-head-bg": raised,
         "pop-shadow": "0 10px 28px rgba(0,0,0,.22)",
@@ -364,7 +363,7 @@ def _resolve(tokens, shape):
         "nav-fg": c["label"], "nav-size": "13px", "nav-weight": "400", "nav-pad": "8px 14px",
         "nav-radius": "0px", "nav-hover-bg": c["hover"], "nav-hover-fg": c["bright"],
         "nav-active-bg": c["toolbar"], "nav-active-fg": c["bright"], "nav-active-border": "transparent",
-        "nav-active-weight": "600", "nav-marker": c["accent"], "nav-heading": c["dim"],
+        "nav-active-weight": "600", "nav-marker": c["accent"],
         "pop-bg": c["field"], "pop-border": c["button_border"],
         "pop-hover-bg": c["hover"], "pop-hover-fg": c["bright"],
         "pop-shadow": "0 8px 22px rgba(0, 0, 0, .5)", "pop-blur": "none",
@@ -419,7 +418,7 @@ def _offworld(tokens, shape):
         "nav-fg": text, "nav-size": "12px", "nav-weight": "600", "nav-pad": "8px 10px",
         "nav-radius": "0px", "nav-hover-bg": _rgba(p, 0.08), "nav-hover-fg": strong,
         "nav-active-bg": _rgba(p, 0.14), "nav-active-fg": strong, "nav-active-border": p,
-        "nav-active-weight": "700", "nav-marker": p, "nav-heading": dim,
+        "nav-active-weight": "700", "nav-marker": p,
         "pop-bg": _blend(s, "#000000", 0.3), "pop-border": p,
         "pop-hover-bg": _rgba(p, 0.2), "pop-hover-fg": strong,
         "pop-shadow": f"0 12px 32px rgba(0, 0, 0, .6), 0 0 18px {_rgba(p, 0.2)}", "pop-blur": "none",
@@ -488,7 +487,7 @@ def _desktop(tokens, shape):
         "nav-fg": text, "nav-size": "13px", "nav-weight": "600", "nav-pad": "7px 12px",
         "nav-radius": shape["r_md"], "nav-hover-bg": t["secondary_container"], "nav-hover-fg": on(t["secondary_container"]),
         "nav-active-bg": t["primary_container"], "nav-active-fg": on(t["primary_container"]), "nav-active-border": line,
-        "nav-active-weight": "700", "nav-heading": muted,
+        "nav-active-weight": "700",
         "pop-bg": t["surface_container_high"], "pop-border": line,
         "pop-hover-bg": t["primary_container"], "pop-hover-fg": on(t["primary_container"]),
         "pop-shadow": f"3px 3px 0 {line}",
@@ -526,6 +525,9 @@ def web_theme(theme, subtheme, tokens):
     family = THEMES[theme]["shape"]
     build = _BY_FAMILY.get(family, _material)
     variables = {**_common(tokens, shape), **build(tokens, shape)}
+    # Named rail dividers follow the theme accent, independently of idle tabs.
+    rail = _solid(variables["rail-bg"], tokens["surface_container"])
+    variables["nav-heading"] = ensure_contrast(variables["accent-text"], rail)
     variables.update(_disabled_button(variables, tokens))
     variables.update(_link_bar(variables, tokens))
     return {"family": family, "light": _is_light(tokens["surface"]), "vars": variables}

@@ -176,5 +176,5 @@ class JobTests(unittest.TestCase):
         from registry import REGISTRY
         keys = {t.tool_id for t in load_tools(REGISTRY) if t.is_available}
         covered = {op.tool for op in ops.OPS.values()} | set(ops.AUTOMATION)
-        required = {c.tool_id for _, c in REGISTRY if not c.is_placeholder} - {"manual_chat", "buddy_edit"}
+        required = {c.tool_id for _, c in REGISTRY if not c.is_placeholder} - {"manual_chat"}
         self.assertFalse(required - (keys & covered))

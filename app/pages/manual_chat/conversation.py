@@ -14,7 +14,7 @@ import random
 import re
 from datetime import datetime
 
-from . import actions
+from . import actions, video
 
 WELCOME = (
     "Ask about DaVinci Resolve or describe an edit. "
@@ -98,6 +98,10 @@ def help_text(writes_on: bool) -> str:
         "Resolve 21 Reference Manual and cite the chapter and page, so "
         "you can check me.",
         "",
+        "**Attach pictures or video** with the attachment button or drag files into chat. "
+        "Smart sends up to 24 frames in one image. Click a video to narrow the time range "
+        "or choose Detailed for up to 96 frames. Select Resample to preview your changes. Audio stays local.",
+        "",
         "**I can read your open project** (Resolve has to be running):",
         "- your project and timeline settings, and whether you are on "
         "Studio or the free version",
@@ -149,6 +153,9 @@ def help_text(writes_on: bool) -> str:
         "page I didn't read. Regenerate asks again; Edit, on your last "
         "question, lets you change it and ask again. Stop ends an answer "
         "part-way.",
+        "",
+        "While I answer, type a change and choose Interrupt or press Enter. "
+        "I’ll restart with your original question, updates and attachments. Tool calls may repeat.",
         "",
         "**Buttons:** New chat starts a fresh conversation; Chats searches "
         "saved conversations and lets you pin, rename or delete them. Check project reviews "
@@ -501,7 +508,7 @@ class ChatSessions:
 
     def add(self, who, body, trace=None, error=False, copyable=False, images=None, raw=False, views=None,
             sources=None, unverified=None, followups=None, asked=False, answer=False, stopped=False,
-            own_followups=False) -> dict:
+            own_followups=False, clips=()) -> dict:
         block = {
             "who": who,
             "body": body,
@@ -509,6 +516,7 @@ class ChatSessions:
             "error": bool(error),
             "copyable": bool(copyable),
             "raw": bool(raw),   # someone's own words (a question, the model's answer): never translated
+            "clips": [video.clean_meta(meta) for meta in clips][:4],
             "images": list(images or []),   # small data: URLs of the pictures sent with it
             "views": list(views or []),     # their larger copies' file names (chat_store.picture_path)
             "sources": list(sources or []),         # sources_from: the manual pages read for it
@@ -661,8 +669,10 @@ class ChatSessions:
                                     "images": [v for v in (block.get("images") or [])
                                                if isinstance(v, str) and v.startswith("data:image/jpeg;base64,")
                                                and len(v) < 100_000][:4],
+                                    "clips": [video.clean_meta(v) for v in block["clips"][:4]]
+                                    if isinstance(block.get("clips"), list) else [],
                                     "views": [v for v in (block.get("views") or [])
-                                              if isinstance(v, str) and re.match(r"^[0-9a-f]{20}\.jpg$", v)][:4],
+                                              if isinstance(v, str) and re.match(r"^[0-9a-f]{20}\.jpg$", v)][:4 * video.MAX_SHEETS],
                                     "sources": _clean_sources(block.get("sources"))[:MAX_SOURCES * 2],
                                     "unverified": _strings(block.get("unverified"), 20, 24),
                                     "followups": _strings(block.get("followups"), MAX_FOLLOWUPS + 3, 200),
@@ -676,7 +686,7 @@ class ChatSessions:
             instance.index = min(max(0, int(data.get("index", len(restored)-1))), len(restored)-1)
         return instance
 
-    def record_turn(self, question, answer, limit, pictures=0):
+    def record_turn(self, question, answer, limit, pictures=0, videos=0):
         """Only the prose goes into history - replaying tool traffic would
         grow the context every turn for no benefit. Pictures aren't sent
         again either (every later turn would pay for them): the question
@@ -684,6 +694,9 @@ class ChatSessions:
         if pictures:
             note = "a picture" if pictures == 1 else f"{pictures} pictures"
             question = f"{question}\n\n[I attached {note} with this question.]"
+        if videos:
+            note = "one video" if videos == 1 else f"{videos} videos"
+            question += f"\n\n[I attached sampled visual frames from {note} with this question.]"
         self.current.history.append({"role": "user", "content": question})
         self.current.history.append({"role": "assistant", "content": answer})
         self.trim(limit)
@@ -764,7 +777,7 @@ class ChatSessions:
             for paragraph in block["body"].split("\n"):
                 lines.append("  " + md_to_plain(paragraph))
             if block.get("images"):
-                lines.append(f"  [{len(block['images'])} picture(s)]")
+                lines.append(f"  [{_attachments(block)}]")
             if block["trace"]:
                 lines.append(f"  [{md_to_plain(' · '.join(block['trace']))}]")
             lines.append("")
@@ -778,7 +791,7 @@ class ChatSessions:
         for block in chat.blocks:
             lines += [f"## {block['who']}", "", block["body"].strip(), ""]
             if block.get("images"):
-                lines += [f"*{len(block['images'])} picture(s) attached.*", ""]
+                lines += [f"*{_attachments(block)} attached.*", ""]
             if block.get("sources"):
                 lines.append("**Sources**")
                 lines += [f"- {s['cite']}" for s in block["sources"]]
@@ -789,6 +802,12 @@ class ChatSessions:
             if block["trace"]:
                 lines += ["*" + " · ".join(block["trace"]) + "*", ""]
         return "\n".join(lines).rstrip() + "\n"
+
+
+def _attachments(block):
+    clips = [video.label(meta) for meta in block.get("clips", []) if meta]
+    stills = len(block["images"]) - len(clips)
+    return ", ".join(([f"{stills} picture(s)"] if stills else []) + clips)
 
 
 def block_view(index: int, block: dict) -> dict:
@@ -803,6 +822,7 @@ def block_view(index: int, block: dict) -> dict:
         "copyable": block["copyable"],
         "raw": block.get("raw", False),
         "images": block.get("images") or [],
+        "clips": [video.label(meta) for meta in block.get("clips") or []],
         "sources": block.get("sources") or [],
         "unverified": block.get("unverified") or [],
         "stopped": bool(block.get("stopped")),

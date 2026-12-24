@@ -85,10 +85,11 @@
         <label title="Show public summaries when available and recent tool activity. Models can send short updates on your next request."><input id="showThinking" type="checkbox"> Show thinking summaries</label>
     </div>
     <footer class="composer card">
-        <button class="btn icon ghost" id="attach" title="Add a picture – or paste or drag one in" hidden></button>
+        <button class="btn icon ghost" id="attach" title="Add pictures or videos – or paste or drag them in" aria-label="Add pictures or videos" hidden></button>
         <textarea class="field" id="input" rows="1"
                   placeholder="Ask about Resolve or describe an edit…"
                   title="Enter to send, Shift+Enter for a new line"></textarea>
+        <button class="btn" id="stop" title="Stop this answer" aria-label="Stop this answer" hidden><span>Stop</span></button>
         <button class="btn accent" id="send" title="Send (Enter)"></button>
     </footer>
     <div class="muted small status" id="status"></div>

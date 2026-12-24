@@ -56,13 +56,69 @@ class VectorTests(unittest.TestCase):
                     dict(GROUP, pivot=[float("nan"), 9]), dict(GROUP, keys=[[1]*6, [True]*6])):
             with self.subTest(layer=bad), self.assertRaises(ValueError):
                 vectors.validate(dict(SCENE, layers=[bad]))
-        vectors.validate(dict(SCENE, layers=[SHAPE]*vectors.MAX_LAYERS))
-        with self.assertRaises(ValueError):
-            vectors.validate(dict(SCENE, layers=[SHAPE]*(vectors.MAX_LAYERS+1)))
+
+    def test_drawing_budget_includes_nested_motion_and_all_contours(self):
+        # A keyed group costs 2 + 6, each two-contour layer costs 4.
         pair = dict(SHAPE, path=SHAPE["path"]*2)
-        vectors.validate(dict(SCENE, layers=[pair]*128))
-        with self.assertRaisesRegex(ValueError, "contours"):
-            vectors.validate(dict(SCENE, layers=[pair]*127 + [dict(SHAPE, path=SHAPE["path"]*3)]))
+        group = dict(GROUP, layers=[pair]*510)
+        data = dict(SCENE, layers=[group])
+        self.assertIs(vectors.validate(data), data)
+        group["layers"][-1] = dict(SHAPE, path=SHAPE["path"]*3)
+        with self.assertRaisesRegex(ValueError, "2049.*2048"):
+            vectors.validate(data)
+        with self.assertRaisesRegex(ValueError, "budget"):
+            vectors.validate(dict(SCENE, layers=[SHAPE]*683))
+
+    def test_repeat_validates_before_expanding_geometry(self):
+        tile = dict(name="Dots", fill="#112233", ellipse=[20, 15, 3, 4])
+        for repeat in ([], [True, 1, 0, 0], [2.5, 1, 6, 0], [-1, 1, 0, 0],
+                       [2, 1, 5, 0], [1, 2, 0, 7], [1, 3, 0, 5000],
+                       [100, 100, 7, 10], [1, 1, float("nan"), 0]):
+            with self.subTest(repeat=repeat), self.assertRaises(ValueError):
+                vectors.validate(dict(SCENE, layers=[dict(tile, repeat=repeat)]))
+        for bad in (GROUP, SHAPE):
+            with self.assertRaises(ValueError):
+                vectors.validate(dict(SCENE, layers=[dict(bad, repeat=[2, 2, 30, 40])]))
+
+    def test_compact_grids_share_fill_and_motion_in_all_outputs(self):
+        for geometry in (dict(ellipse=[20, 15, 3, 4]), dict(rect=[17, 11, 6, 8])):
+            layer = dict(name="Lights", fill="#FFDD00", repeat=[20, 16, 12, 13],
+                         pivot=[0, 0], keys=[[0, 0, 0, 0, 1, 1], [29, 5, 6, 0, 1, 1]], **geometry)
+            scene = dict(SCENE, layers=[layer])
+            self.assertIn("Masks 320", vectors.describe(scene)[0])
+            args = scene, (1920, 1080), 30
+            for text in (vector_comp.composition(*args), vector_comp.setting(*args),
+                         vector_comp.editable_setting(*args), live.layer_tools(scene, 0, "", *args[1:])[0]):
+                self.assertEqual(text.count(" = PolylineMask {"), 320)
+                self.assertEqual(text.count(" = Background {"), 2)
+                self.assertEqual(text.count(" = Merge {"), 1)
+                self.assertEqual(text.count('Center = Input { SourceOp = "V01LightsMotion"'), 320)
+                self.assertIn('SourceOp = "V01LightsMask320"', text)
+
+    def test_continuation_and_stream_use_the_combined_budget(self):
+        tile = dict(name="Dots", fill="#112233", ellipse=[20, 15, 3, 4], repeat=[40, 50, 7, 9])
+        data = dict(SCENE, layers=[tile])
+        client = Mock()
+        extra = dict(tile, name="More", repeat=[5, 9, 7, 9])
+        client.chat.return_value.content = json.dumps(dict(layers=[extra]))
+        with self.assertRaisesRegex(ValueError, "budget"):
+            vectors.finish(client, "More dots", data)
+        self.assertIn("46 drawing nodes left", client.chat.call_args.args[0])
+        parts = []
+        live.Stream(parts.append)(json.dumps(dict(SCENE, layers=[tile, extra])))
+        self.assertEqual(parts, [data])
+
+    def test_larger_raw_draft_and_stream_match(self):
+        layer = dict(SHAPE, path=SHAPE["path"] + " "*2500)
+        data = dict(SCENE, layers=[layer]*30)
+        raw = json.dumps(data)
+        self.assertGreater(len(raw), 64000)
+        self.assertEqual(vectors.first_pass(raw)[0]["scene"], data)
+        parts = []
+        live.Stream(parts.append)(raw)
+        self.assertEqual(parts[-1], data)
+        with self.assertRaisesRegex(ValueError, "100000"):
+            vectors.decode(raw.ljust(100001))
 
     def test_explicit_continuation_appends_once(self):
         client = Mock()

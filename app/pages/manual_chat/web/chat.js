@@ -14,7 +14,10 @@ const transcript = $("transcript");
 const input = $("input");
 const sendBtn = $("send");
 let sending = false;
-let canStop = false;        // a question is with the model: the Send button stops it
+let canStop = false;
+let activeRequest = null;
+const askPlaceholder = input.placeholder;
+$("stop").prepend(icon("stop"));
 let replacing = false;      // the composer holds the last question, being edited
 let redo = null;            // {q, a}: the blocks Edit and Regenerate go on
 let currentChatTitle = "New chat";
@@ -23,12 +26,9 @@ $("prev").append(icon("left"));
 $("next").append(icon("right"));
 $("export").append(icon("download"), "Export");
 function drawSendButton() {
-    sendBtn.replaceChildren(...(canStop ? [icon("stop"), "Stop"] : [icon("send"), "Send"]));
-    sendBtn.title = canStop ? "Stop this answer" : "Send (Enter)";
-    sendBtn.classList.toggle("accent", !canStop);
-    sendBtn.disabled = canStop ? false : (sending || !canSend());
+    sendBtn.disabled = (sending && !canStop) || !canSend();
 }
-$("attach").append(icon("image"));
+$("attach").append(icon("plus"));
 $("attach").onclick = () => send("attach_image");
 
 // ------------------------------------------------------------ transcript
@@ -142,19 +142,83 @@ function picturesNode(block) {
     if (!images || !images.length) return null;
     // Small data: URLs Python made from the pictures sent (pictures.py);
     // a click asks for the larger copy kept beside the chats.
-    return el("div.sent-pictures", {}, images.map((src, n) => el("img", {
-        src, alt: "Picture sent with the question", title: "Click to see it larger", tabIndex: 0,
-        onclick: () => send("open_picture", {i: block.i, n}),
-        onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); send("open_picture", {i: block.i, n}); } },
-    })));
+    return el("div.sent-pictures", {}, images.map((src, n) => {
+        const clip = block.clips?.[n];
+        const img = el("img", {
+            src, alt: clip || "Picture sent with the question", title: "Click to see it larger", tabIndex: 0,
+            onclick: () => send("open_picture", {i: block.i, n}),
+            onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); send("open_picture", {i: block.i, n}); } },
+        });
+        return clip ? el("div.sent-clip", {}, [img, el("span.small", {text: clip})]) : img;
+    }));
 }
 
-// Like Buddy Network's: the picture as large as the window allows.
+// Page through the same chronological sheets that go to the model.
 Buddy.on("lightbox", l => {
-    Buddy.modal({title: "Picture", wide: true, body: el("img.lightbox-img", {src: l.url, alt: "Picture"}), buttons: [
-        {label: "Save…", onClick: () => send("save_picture", {i: l.i, n: l.n})},
-        {label: "Close", kind: "accent"},
-    ]});
+    const urls = [l.url, ...(l.more || [])];
+    let part = 0;
+    const img = el("img.lightbox-img", {src: urls[0], alt: l.title || "Picture"});
+    const body = [];
+    const buttons = [{label: "Close", kind: "accent"}];
+    if (!l.pending) buttons.unshift({label: "Save…", onClick: () => send("save_picture", {i: l.i, n: l.n, part})});
+    if (l.options) {
+        const {index, duration, detailed, start, end, activity} = l.options;
+        const mode = el("select.field", {}, [
+            el("option", {value: "smart", text: "Smart · up to 24 frames"}),
+            el("option", {value: "detail", text: "Detailed · up to 96 frames"}),
+        ]);
+        mode.value = detailed ? "detail" : "smart";
+        const cost = el("div.muted.small");
+        const seconds = ms => el("input.field", {type: "number", min: 0, max: duration/1000,
+                                                step: 0.001, value: ms/1000});
+        const from = seconds(start), to = seconds(end);
+        const apply = el("button.btn", {text: "Resample", onclick: () => {
+            dialog.close();
+            send("resample_video", {index, detailed: mode.value === "detail",
+                start: Math.round(from.valueAsNumber*1000), end: Math.round(to.valueAsNumber*1000)});
+        }});
+        const validate = () => {
+            const a = from.valueAsNumber, b = to.valueAsNumber;
+            cost.textContent = mode.value === "detail"
+                ? "Up to four larger images. This can use more tokens."
+                : "One compact image. Shorten the range to focus on fast motion.";
+            apply.disabled = !(a >= 0 && b > a && b <= duration/1000 && from.validity.valid && to.validity.valid)
+                || (a === start/1000 && b === end/1000 && (mode.value === "detail") === detailed);
+        };
+        from.oninput = to.oninput = mode.onchange = validate;
+        validate();
+        body.push(el("div.video-range", {}, [
+            el("label", {}, ["Sampling", mode]),
+            el("label", {}, ["Start (s)", from]),
+            el("label", {}, ["End (s)", to]), apply,
+        ]), cost);
+        if (activity?.length) {
+            const bars = activity.map((level, i) => {
+                const bar = el("span", {title: ((start + i*(end-start)/activity.length)/1000).toFixed(3) + " s"});
+                bar.style.height = (2 + 2*level) + "px";
+                return bar;
+            });
+            body.push(el("div.motion-meter", {}, [
+                el("span.small.muted", {text: "Visual change"}), el("div.motion-bars", {}, bars),
+            ]));
+        }
+    }
+    if (urls.length > 1) {
+        const pager = el("div.sheet-pages");
+        for (let i = 0; i < urls.length; i++) {
+            const button = el("button.btn", {text: String(i+1), "aria-pressed": String(i === 0),
+                onclick: () => {
+                    part = i;
+                    img.src = urls[i];
+                    for (const b of pager.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b === button));
+                }});
+            pager.append(button);
+        }
+        pager.prepend(el("span.muted.small", {text: "Sheets"}));
+        body.push(pager);
+    }
+    body.push(img);
+    const dialog = Buddy.modal({title: l.title || "Picture", wide: true, body, buttons});
 });
 
 // A citation opens the manual PDF at its page. The page comes from Python
@@ -282,7 +346,12 @@ Buddy.on("stream", data => {
 Buddy.on("controls", c => {
     const wasSending = sending;
     sending = c.sending;
+    activeRequest = c.request;
     canStop = !!c.can_stop;
+    $("stop").hidden = !canStop;
+    sendBtn.replaceChildren(icon("send"), canStop ? "Interrupt" : "Send");
+    sendBtn.title = canStop ? "Restart with your update (Enter)" : "Send (Enter)";
+    input.placeholder = canStop ? "Type an update…" : askPlaceholder;
     redo = c.redo || null;
     drawRedo();
     $("prev").disabled = !c.can_prev;
@@ -309,7 +378,7 @@ Buddy.on("controls", c => {
         ? `Start a fresh conversation. This one has ${c.turns} of ${c.limit} remembered turns.`
         : "Start a fresh conversation";
 
-    drawSendButton();
+    autosize();
     if (wasSending && !sending) input.focus();
 });
 
@@ -463,11 +532,20 @@ Buddy.on("pictures", p => {
     pictureCount = p.items.length;
     $("attach").hidden = !p.available;
     $("pictures").hidden = !pictureCount;
-    $("picture-strip").replaceChildren(...p.items.map((item, index) => el("div.picture", {title: item.label}, [
-        el("img", {src: item.preview, alt: "Picture to send"}),
-        el("button.remove", {type: "button", title: "Don't send this picture", text: "✕",
-                             onclick: () => send("remove_picture", {index})}),
-    ])));
+    $("picture-strip").replaceChildren(...p.items.map((item, index) =>
+        el(item.video ? "div.picture.clip" : "div.picture", {title: item.label}, [
+            el("button.inspect-attachment", {type: "button", title: "Preview attachment",
+                onclick: () => send("preview_attachment", {index})}, [
+                el("img", {src: item.preview, alt: item.label}),
+                item.video && el("span.clip-info", {}, [
+                    el("strong", {text: item.detailed ? "Detailed" : "Smart"}),
+                    item.pages > 1 && el("span.sheet-count", {text: "×" + item.pages, title: "Sheets"}),
+                    el("span.small", {text: item.duration + " · " + item.frames + " frames", translate: "no"}),
+                ]),
+            ]),
+            el("button.remove", {type: "button", title: "Remove attachment", text: "✕",
+                                 onclick: () => send("remove_picture", {index})}),
+        ])));
     $("picture-note").textContent = p.note || "";
     drawSendButton();
 });
@@ -475,7 +553,7 @@ Buddy.on("pictures", p => {
 // A pasted picture goes through Python, which reads the clipboard itself.
 input.addEventListener("paste", e => {
     const items = [...(e.clipboardData ? e.clipboardData.items : [])];
-    if (!$("attach").hidden && items.some(i => i.kind === "file" && i.type.startsWith("image/"))) {
+    if (!$("attach").hidden && items.some(i => i.kind === "file" && (!i.type || /^(image|video)\//.test(i.type)))) {
         e.preventDefault();
         send("paste_image");
     }
@@ -501,20 +579,47 @@ function ask(text) {
     input.focus();
 }
 
+function submit() {
+    if (!canStop) return ask(input.value);
+    if (!canSend()) return;
+    send("interrupt", {request: activeRequest, text: input.value});
+}
+
+// A reply can finish between the click and the action reaching Python.
+// Only clear the text that was actually accepted, never a newer draft.
+Buddy.on("interrupted", ({request, text, block}) => {
+    const row = messages.querySelector(`.msg[data-i="${block.i}"]`);
+    if (row) row.replaceWith(messageNode(block));
+    if (request === activeRequest && input.value === text) {
+        input.value = "";
+        autosize();
+        input.focus();
+    }
+    requestAnimationFrame(() => scrollToBottom(true));
+});
+
+// A narrow chat pane gives updates a full row above the two buttons.
+let inputWidth = 0;
+new ResizeObserver(() => {
+    if (inputWidth !== input.clientWidth) {
+        inputWidth = input.clientWidth;
+        requestAnimationFrame(autosize);
+    }
+}).observe(input);
 input.addEventListener("input", autosize);
 input.addEventListener("keydown", e => {
-    // Enter sends, Shift+Enter is a new line. While an answer is on its way
-    // the box stays editable, so the next question can be drafted.
+    // Enter sends the visible action. Shift+Enter always adds a line.
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
-        ask(input.value);
+        submit();
     }
 });
-sendBtn.onclick = () => (canStop ? send("stop") : ask(input.value));
+sendBtn.onclick = submit;
+$("stop").onclick = () => send("stop", {request: activeRequest});
 // Esc stops an answer on its way - or, with nothing to stop, an edit.
 document.addEventListener("keydown", e => {
     if (e.key !== "Escape" || document.querySelector(".modal-backdrop")) return;
-    if (canStop) send("stop");
+    if (canStop) $("stop").click();
     else if (replacing) $("cancel-edit").click();
 });
 

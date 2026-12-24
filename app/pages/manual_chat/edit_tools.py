@@ -14,9 +14,11 @@ class Draft:
     graph: object = None
     indices: tuple = ()
     timing: tuple = ()
+    models: object = None
+    model_params: object = None
 
 
-GUIDES = {"fusion": skills.SKILL, "vectors": vectors.PROMPT, "color": grade.SKILL, "motion": motion.PROMPT,
+GUIDES = {"models": fusion_skills.MODEL_GUIDE, "fusion": skills.SKILL, "vectors": vectors.PROMPT, "color": grade.SKILL, "motion": motion.PROMPT,
           "nodes": fusion_skills.NODE_GUIDE, "effects": fusion_skills.EFFECT_GUIDE,
           "graph": fusion_skills.GRAPH_GUIDE,
           "layout": """For a layout-only cleanup of any existing Fusion comp, call inspect_fusion once,
@@ -27,6 +29,7 @@ to node positions and new colored underlays. Never combine this with rendering e
 
 INSTRUCTIONS = """
 You are also Buddy's editing agent. Use tools across domains in one conversation.
+""" + fusion_skills.MODEL_ASSETS + """
 For requested edits, prefer preparing a concrete draft over explaining how. First call
 edit_guide for the relevant format, then draft_edit with the full JSON as a string.
 Follow the guide's format inside the tool call only. Respond to the user in natural
@@ -86,14 +89,14 @@ A nodes draft and a graph draft from this request share one review, one Apply
 and one Undo. Include both when a change needs both. Never tell the user to
 apply them separately or in a particular order. Other kinds have separate
 reviews in the appropriate Resolve page. A draft is a preview,
-never a completed change. Do not offer Buddy Edit just to apply a draft. Use the
+never a completed change. Apply edits through the chat review card. Use the
 dedicated tool for features outside your callable tools. Tool offers require a user
 click. Never execute code, arbitrary UI actions or external sends on behalf of a model.
 """
 
 
 def specs(allow_reads):
-    kind = {"type": "string", "enum": list(GUIDES)}
+    kind = {"type": "string", "enum": [k for k in GUIDES if allow_reads or k != "models"]}
 
     def spec(name, description, fields, required):
         return dict(name=name, description=description,
@@ -109,12 +112,15 @@ def specs(allow_reads):
         spec("edit_guide", "Get the exact format and any previous draft for a requested edit.",
              guide_fields, ["kind"]),
         spec("draft_edit", "Validate a complete draft for local review. Never applies changes.",
-             {"kind": kind, "plan": {"type": "string", "description": "JSON matching edit_guide."},
+             {"kind": kind, "plan": {"type": "string", "description": "One JSON object encoded as a string matching edit_guide, up to 100000 characters."},
               "connections": {"type": "array", "items": {"type": "integer"},
                               "description": "Only for motion. Indices returned by inspect_fusion."}},
              ["kind", "plan"]),
     ]
     if allow_reads:
+        result.append(spec("search_models", "Search Poly Haven's free CC0 3D models by English nouns. "
+                           "Returns candidate IDs and polygon counts. No project access or model download.",
+                           {"query": {"type": "string", "maxLength": 96}}, ["query"]))
         result.append(spec("inspect_fusion", "Read the active Fusion graph. Page zero includes matching layers, "
                            "available mask measurements and a compact map for large graphs. "
                            "Pass a returned node index for its safe inputs, limits and protected key timing.",
@@ -161,6 +167,7 @@ class EditTools:
 
     def reset(self, question):
         self.graph = self.scene = None
+        self.offered_models = set()
         self.timing = ()
         self.question = question
         self.local_edit = _local_request(question, "vectors" in self.previous)
@@ -370,7 +377,14 @@ class EditTools:
                 "Return the entire scene in a single vectors draft."))
         if kind == "motion":
             guide = "Choose the inspected connections automatically. Use the connections argument.\n" + guide
+        if kind == "models":
+            draft = drafts.get("graph") or self.previous.get("graph")
+            if draft and draft.models:
+                guide += "\nPrevious model choices. Search again before revising.\n" + json.dumps(draft.model_params)
+            return guide
         draft = drafts.get(kind) or self.previous.get(kind)
+        if kind == "graph" and draft and draft.models:
+            return guide + "\nFor the pending model scene use the models guide."
         if draft:
             plan = draft.plan
             if kind == "vectors":
@@ -412,6 +426,15 @@ class EditTools:
             if any(s["kind"] in ("portrait", "vectors") for s in steps):
                 raise ValueError("Use vectors for artwork.")
             return Draft(kind, steps)
+        if kind == "models":
+            from pages.buddy_edit import model_scene
+            if not self.scene or (self.scene.ids and not self.nodes_seen):
+                raise ValueError("Inspect the Fusion graph first.")
+            if self.local_edit and self.scene.graph.edges:
+                raise ValueError("Use an isolated graph edit for a change to an existing subject.")
+            plan, models = model_scene.plan(obj, self.offered_models, self.scene.graph)
+            fusion_graph.validate(self.scene, plan, self.nodes_seen, self.seen, models=models)
+            return Draft("graph", plan, self.scene, models=models, model_params=obj)
         if kind == "graph":
             if not self.scene or (self.scene.ids and not self.nodes_seen):
                 raise ValueError("Inspect the Fusion graph first.")

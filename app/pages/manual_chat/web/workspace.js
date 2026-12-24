@@ -183,6 +183,18 @@
             {text, dataset: {op}, onclick: () => issue(op)});
         box.append(el("div.shelfHead", {}, [icon("spark"), el("strong", {text: s.combined ? titles.fusion : titles[s.kind]}),
             el("div.spacer"), s.rows.length ? button("Discard", "discard") : button("Dismiss", "dismiss")]));
+        if (s.models?.length) {
+            box.append(el("div.small.muted", {text: "Poly Haven · 3D models"}));
+            const gallery = el("div.modelGallery");
+            for (const asset of s.models) {
+                const row = el("div.modelRow");
+                if (asset.preview) row.append(el("img", {src: asset.preview, alt: asset.title}));
+                row.append(el("div", {}, [el("strong", {text: asset.title, translate: "no"}),
+                    el("div.small.muted", {text: asset.info, translate: "no"})]));
+                gallery.append(row);
+            }
+            box.append(gallery);
+        }
         const stop = s.scene ? animation(s, box) : () => {};
         if (s.rows.length) {
             if (s.color) {

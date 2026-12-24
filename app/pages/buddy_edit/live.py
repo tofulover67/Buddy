@@ -35,7 +35,7 @@ class Stream:
             self.text = ""
             return
         self.text += piece
-        if len(self.text) > 64000 or "}" not in piece:
+        if len(self.text) > vectors.MAX_SCENE_CHARS or "}" not in piece:
             return
         head = re.match(r'\s*(?:```(?:json)?\s*)?\{\s*"background"\s*:\s*"(#?[a-fA-F0-9]{6})"\s*,\s*"layers"\s*:\s*\[', self.text)
         if not head:
@@ -43,7 +43,7 @@ class Stream:
         pos = head.end()
         layers = []
         decoder = json.JSONDecoder()
-        while len(layers) < vectors.MAX_LAYERS:
+        while pos < len(self.text):
             try:
                 pos += len(self.text[pos:]) - len(self.text[pos:].lstrip())
                 layer, pos = decoder.raw_decode(self.text, pos)

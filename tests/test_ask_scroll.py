@@ -102,6 +102,31 @@ class ScrollTests(unittest.TestCase):
         self.write(160)
         self.assertLess(self.js(GAP), 3)
 
+    def test_interrupt_and_stop_are_separate_and_late_updates_stay_in_the_box(self):
+        self.js("Buddy.receive('controls', {sending:true, can_stop:true, request:42, total:1})")
+        self.assertTrue(self.js("!$('stop').hidden && sendBtn.disabled && sendBtn.innerText.includes('Interrupt')"))
+        with mock.patch.object(self.page, "on_interrupt") as update:
+            self.js("input.value='More snow'; autosize(); sendBtn.click()")
+            self.settle()
+            update.assert_called_once_with({"request": 42, "text": "More snow"})
+            self.assertEqual(self.js("input.value"), "More snow")
+            self.js("input.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', shiftKey:true}))")
+            self.assertEqual(update.call_count, 1)
+            self.js("input.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter'}))")
+            self.settle()
+            self.assertEqual(update.call_count, 2)
+            self.js("Buddy.receive('interrupted', {request:42, text:'Older draft', block:{i:1}})")
+            self.assertEqual(self.js("input.value"), "More snow")
+            self.js("Buddy.receive('interrupted', {request:42, text:'More snow', block:{i:1}})")
+            self.assertEqual(self.js("input.value"), "")
+        with mock.patch.object(self.page, "on_stop") as stop:
+            self.js("input.value='Next question'; autosize(); $('stop').click()")
+            self.settle()
+            stop.assert_called_once_with({"request": 42})
+            self.js("Buddy.receive('controls', {sending:false, total:1})")
+            self.assertEqual(self.js("input.value"), "Next question")
+            self.assertTrue(self.js("$('stop').hidden && sendBtn.innerText.includes('Send')"))
+
     def test_the_wheel_stops_the_following_at_once(self):
         self.write(80)
         self.js("transcript.dispatchEvent(new WheelEvent('wheel', {deltaY: -40}))")
@@ -379,6 +404,23 @@ class ScrollTests(unittest.TestCase):
         self.assertEqual(set(page._edit_cards), {"nodes", "graph"})
         page._show_edits({"nodes": controls, "graph": Draft("graph", graph.plan, mock.Mock())})
         self.assertEqual(set(page._edit_cards), {"nodes", "graph"})
+
+    def test_repeated_lights_and_gaps_in_vector_preview(self):
+        from pages.manual_chat.edit_tools import Draft
+        from pages.buddy_edit import vectors
+        artwork = dict(background="#000000", layers=[
+            dict(name="Lights", fill="#ff0000", ellipse=[20, 20, 8, 8], repeat=[20, 16, 40, 40]),
+            dict(name="Signs", fill="#ff0000", rect=[12, 812, 16, 16], repeat=[4, 2, 40, 40])])
+        self.page._show_edits({"vectors": Draft("vectors", [vectors.step_for(artwork)])})
+        self.settle()
+        pixels = self.js("""(() => {
+            const ctx = document.querySelector('[data-kind=vectors] canvas').getContext('2d');
+            const image = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
+            const red = (x, y) => image.data[4*(y*image.width+x)];
+            return JSON.stringify([red(10,10), red(390,310), red(20,10),
+                                   red(10,410), red(70,430), red(20,410)]);
+        })()""")
+        self.assertEqual(json.loads(pixels), [255, 255, 0, 255, 255, 0])
 
     def test_completed_drawing_clears_while_other_drafts_and_errors_remain(self):
         from pages.manual_chat.edit_tools import Draft

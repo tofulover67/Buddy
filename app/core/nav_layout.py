@@ -31,6 +31,7 @@ TOOL = "tool"
 
 # A tool made of tools that had their own rail entries -> their old ids.
 MERGED = {
+    "manual_chat": ("manual_chat", "buddy_edit"),
     "marker_manager": ("stills_exporter", "youtube_chapters"),
     "media_manager": ("batch_clip_renamer", "media_relink"),
     "design_studio": ("design", "interactions"),

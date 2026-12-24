@@ -80,6 +80,16 @@ def all_themes():
 
 
 class WebThemeTests(unittest.TestCase):
+    def test_section_titles_use_a_readable_accent_across_themes(self):
+        for name, sub, theme in all_themes():
+            variables = theme["vars"]
+            rail = variables["rail-bg"]
+            if not rail.startswith("#"):
+                rail = t.get_theme_tokens(name, sub)["surface_container"]
+            heading = variables["nav-heading"]
+            self.assertGreaterEqual(t.contrast_ratio(heading, rail), 4.5, (name, sub))
+            self.assertNotEqual(heading, variables["nav-fg"], (name, sub))
+
     def test_every_variable_the_css_uses_is_defined_by_every_theme(self):
         used, local = set(), set()
         for sheet in STYLESHEETS:

@@ -23,6 +23,7 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
 from core import ai_card
+from core.safe_http import RequestStop
 
 from . import ai_translate as ai
 from . import env_setup as es
@@ -438,10 +439,11 @@ class AITranslateJob(QThread):
         self.max_chars, self.max_lines = max_chars, max_lines
         self.base_name, self.out_dir = base_name, Path(out_dir)
         self._cancel = False
+        self._request = RequestStop()
 
     def cancel(self):
-        # Takes effect between requests: one already sent runs to its end.
         self._cancel = True
+        self._request.cancel()
 
     def run(self):
         from pages.manual_chat.llm import LLMError
@@ -460,9 +462,12 @@ class AITranslateJob(QThread):
                     self.stage.emit(f"Translating to {name} with {self.provider_name}… "
                                     f"{done} of {total} sentences")
 
-                translations[code] = ai.translate(
-                    self.client, texts, L.name_of(self.source), name, self.glossary,
-                    progress=progress, cancelled=lambda: self._cancel)
+                with self._request.watching():
+                    translations[code] = ai.translate(
+                        self.client, texts, L.name_of(self.source), name, self.glossary,
+                        progress=progress, cancelled=lambda: self._cancel)
+            if self._cancel:
+                raise ai.TranslateCancelled()
             written = write_srts(self.sentences, translations, self.targets,
                                   self.max_chars, self.max_lines, self.base_name, self.out_dir, self.follow)
             self.progress.emit(100)
@@ -471,9 +476,9 @@ class AITranslateJob(QThread):
         except ai.TranslateCancelled:
             self.failed.emit("Stopped.")
         except (ai.TranslateError, LLMError, OSError, KeyError) as exc:
-            self.failed.emit(str(exc))
+            self.failed.emit("Stopped." if self._cancel else str(exc))
         except Exception as exc:  # noqa: BLE001 - shown to the user
-            self.failed.emit(f"{type(exc).__name__}: {exc}")
+            self.failed.emit("Stopped." if self._cancel else f"{type(exc).__name__}: {exc}")
 
 
 class SetupJob(QThread):

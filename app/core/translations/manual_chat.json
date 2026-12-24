@@ -1,5 +1,225 @@
 {
  "_comment": "Ask Buddy. English -> each language; see core/i18n.py.",
+ "Interrupt": {
+  "日本語": "割り込む",
+  "Español": "Interrumpir",
+  "Deutsch": "Unterbrechen",
+  "Français": "Interrompre",
+  "한국어": "중단 후 전송",
+  "中文": "打断并发送",
+  "العربية": "مقاطعة",
+  "Tiếng Việt": "Ngắt lời"
+ },
+ "Restart with your update (Enter)": {
+  "日本語": "変更を反映して回答をやり直す (Enter)",
+  "Español": "Reiniciar con tus cambios (Enter)",
+  "Deutsch": "Mit deinen Änderungen neu starten (Enter)",
+  "Français": "Recommencer avec vos modifications (Enter)",
+  "한국어": "수정 사항을 반영해 다시 시작 (Enter)",
+  "中文": "按新要求重新回答 (Enter)",
+  "العربية": "البدء من جديد مع تعديلاتك (Enter)",
+  "Tiếng Việt": "Bắt đầu lại theo nội dung mới (Enter)"
+ },
+ "Type an update…": {
+  "日本語": "変更内容を入力…",
+  "Español": "Escribe un cambio…",
+  "Deutsch": "Änderung eingeben…",
+  "Français": "Précisez votre demande…",
+  "한국어": "변경 사항 입력…",
+  "中文": "输入补充要求…",
+  "العربية": "اكتب تعديلاتك…",
+  "Tiếng Việt": "Nhập yêu cầu bổ sung…"
+ },
+ "Revised instructions": {
+  "日本語": "指示の変更",
+  "Español": "Instrucciones actualizadas",
+  "Deutsch": "Geänderte Anweisungen",
+  "Français": "Consignes modifiées",
+  "한국어": "수정된 지시 사항",
+  "中文": "修改后的要求",
+  "العربية": "التعليمات المعدّلة",
+  "Tiếng Việt": "Hướng dẫn đã sửa"
+ },
+ "Use the additional attachments too.": {
+  "日本語": "追加の添付ファイルも使ってください。",
+  "Español": "Usa también los nuevos archivos adjuntos.",
+  "Deutsch": "Verwende auch die zusätzlichen Anhänge.",
+  "Français": "Utilisez aussi les pièces jointes supplémentaires.",
+  "한국어": "추가 첨부 파일도 사용하세요.",
+  "中文": "请同时使用新增的附件。",
+  "العربية": "استخدم المرفقات الإضافية أيضًا.",
+  "Tiếng Việt": "Hãy dùng cả các tệp đính kèm bổ sung."
+ },
+ "The model changed. Stop this answer and review your question before sending again.": {
+  "日本語": "モデルが変更されました。回答を停止し、質問を確認してから再送してください。",
+  "Español": "El modelo cambió. Detén la respuesta y revisa tu pregunta antes de volver a enviarla.",
+  "Deutsch": "Das Modell hat sich geändert. Stoppe diese Antwort und prüfe deine Frage, bevor du sie erneut sendest.",
+  "Français": "Le modèle a changé. Arrêtez cette réponse et vérifiez votre question avant de la renvoyer.",
+  "한국어": "모델이 변경되었습니다. 답변을 중지하고 질문을 확인한 후 다시 보내세요.",
+  "中文": "模型已更改。请停止此回答，检查问题后再重新发送。",
+  "العربية": "تغيّر النموذج. أوقف هذه الإجابة وراجع سؤالك قبل إرساله مجددًا.",
+  "Tiếng Việt": "Mô hình đã thay đổi. Hãy dừng câu trả lời và xem lại câu hỏi trước khi gửi lại."
+ },
+ "Up to {n} attachments per question.": {
+  "日本語": "質問ごとに最大{n}件まで添付できます。",
+  "Español": "Hasta {n} archivos adjuntos por pregunta.",
+  "Deutsch": "Bis zu {n} Anhänge pro Frage.",
+  "Français": "Jusqu’à {n} pièces jointes par question.",
+  "한국어": "질문당 최대 {n}개까지 첨부할 수 있습니다.",
+  "中文": "每个问题最多可附加 {n} 个文件。",
+  "العربية": "يمكنك إرفاق {n} ملفات كحد أقصى لكل سؤال.",
+  "Tiếng Việt": "Mỗi câu hỏi có thể đính kèm tối đa {n} tệp."
+ },
+ "While I answer, type a change and choose Interrupt or press Enter. I’ll restart with your original question, updates and attachments. Tool calls may repeat.": {
+  "日本語": "回答中に変更内容を入力し、「割り込む」を選ぶか Enter を押します。元の質問、変更内容、添付ファイルを使って回答をやり直します。ツールが再度呼び出されることがあります。",
+  "Español": "Mientras respondo, escribe un cambio y elige Interrumpir o pulsa Enter. Volveré a empezar con tu pregunta original, los cambios y los archivos adjuntos. Es posible que vuelva a usar las mismas herramientas.",
+  "Deutsch": "Gib während meiner Antwort eine Änderung ein und wähle „Unterbrechen“ oder drücke Enter. Ich beginne mit deiner ursprünglichen Frage, den Änderungen und Anhängen von vorn. Tool-Aufrufe können sich wiederholen.",
+  "Français": "Pendant ma réponse, saisissez une modification et choisissez Interrompre ou appuyez sur Entrée. Je reprendrai avec votre question initiale, vos modifications et vos pièces jointes. Certains appels aux outils peuvent se répéter.",
+  "한국어": "답변 중에 변경 사항을 입력하고 중단 후 전송을 선택하거나 Enter를 누르세요. 원래 질문, 변경 사항, 첨부 파일을 바탕으로 다시 시작합니다. 도구 호출이 반복될 수 있습니다.",
+  "中文": "回答时，输入修改内容并选择“打断并发送”或按 Enter。我会结合原问题、补充要求和附件重新回答。工具可能会被重复调用。",
+  "العربية": "أثناء الإجابة، اكتب التعديل واختر مقاطعة أو اضغط على Enter. سأبدأ مجددًا بالسؤال الأصلي والتعديلات والمرفقات. قد تتكرر استدعاءات الأدوات.",
+  "Tiếng Việt": "Trong lúc tôi trả lời, hãy nhập thay đổi rồi chọn Ngắt lời hoặc nhấn Enter. Tôi sẽ bắt đầu lại với câu hỏi ban đầu, nội dung cập nhật và tệp đính kèm. Các lệnh gọi công cụ có thể lặp lại."
+ },
+ "Smart": {
+  "日本語": "スマート",
+  "Español": "Inteligente",
+  "Deutsch": "Smart",
+  "Français": "Intelligent",
+  "한국어": "스마트",
+  "中文": "智能",
+  "العربية": "ذكي",
+  "Tiếng Việt": "Thông minh"
+ },
+ "Detailed": {
+  "日本語": "詳細",
+  "Español": "Detallado",
+  "Deutsch": "Detailliert",
+  "Français": "Détaillé",
+  "한국어": "상세",
+  "中文": "详细",
+  "العربية": "مفصّل",
+  "Tiếng Việt": "Chi tiết"
+ },
+ "Sampling": {
+  "日本語": "サンプリング",
+  "Español": "Muestreo",
+  "Deutsch": "Abtastung",
+  "Français": "Échantillonnage",
+  "한국어": "샘플링",
+  "中文": "采样",
+  "العربية": "أخذ العينات",
+  "Tiếng Việt": "Lấy mẫu"
+ },
+ "Start (s)": {
+  "日本語": "開始 (秒)",
+  "Español": "Inicio (s)",
+  "Deutsch": "Start (s)",
+  "Français": "Début (s)",
+  "한국어": "시작(초)",
+  "中文": "开始（秒）",
+  "العربية": "البداية (ث)",
+  "Tiếng Việt": "Bắt đầu (giây)"
+ },
+ "End (s)": {
+  "日本語": "終了 (秒)",
+  "Español": "Fin (s)",
+  "Deutsch": "Ende (s)",
+  "Français": "Fin (s)",
+  "한국어": "끝(초)",
+  "中文": "结束（秒）",
+  "العربية": "النهاية (ث)",
+  "Tiếng Việt": "Kết thúc (giây)"
+ },
+ "Resample": {
+  "日本語": "再抽出",
+  "Español": "Volver a muestrear",
+  "Deutsch": "Neu abtasten",
+  "Français": "Rééchantillonner",
+  "한국어": "다시 샘플링",
+  "中文": "重新采样",
+  "العربية": "إعادة أخذ العينات",
+  "Tiếng Việt": "Lấy mẫu lại"
+ },
+ "Sheets": {
+  "日本語": "シート",
+  "Español": "Hojas",
+  "Deutsch": "Übersichten",
+  "Français": "Planches",
+  "한국어": "시트",
+  "中文": "图表",
+  "العربية": "لوحات",
+  "Tiếng Việt": "Bảng hình"
+ },
+ "Visual change": {
+  "日本語": "映像の変化",
+  "Español": "Cambio visual",
+  "Deutsch": "Bildänderung",
+  "Français": "Variation visuelle",
+  "한국어": "화면 변화",
+  "中文": "画面变化",
+  "العربية": "التغيّر المرئي",
+  "Tiếng Việt": "Thay đổi hình ảnh"
+ },
+ "Smart · up to 24 frames": {
+  "日本語": "スマート · 最大24フレーム",
+  "Español": "Inteligente · hasta 24 fotogramas",
+  "Deutsch": "Smart · bis zu 24 Bilder",
+  "Français": "Intelligent · jusqu’à 24 images",
+  "한국어": "스마트 · 최대 24프레임",
+  "中文": "智能 · 最多 24 帧",
+  "العربية": "ذكي · حتى 24 إطارًا",
+  "Tiếng Việt": "Thông minh · tối đa 24 khung hình"
+ },
+ "Detailed · up to 96 frames": {
+  "日本語": "詳細 · 最大96フレーム",
+  "Español": "Detallado · hasta 96 fotogramas",
+  "Deutsch": "Detailliert · bis zu 96 Bilder",
+  "Français": "Détaillé · jusqu’à 96 images",
+  "한국어": "상세 · 최대 96프레임",
+  "中文": "详细 · 最多 96 帧",
+  "العربية": "مفصّل · حتى 96 إطارًا",
+  "Tiếng Việt": "Chi tiết · tối đa 96 khung hình"
+ },
+ "Up to four larger images. This can use more tokens.": {
+  "日本語": "大きめの画像を最大4枚送信します。トークンの消費量が増える場合があります。",
+  "Español": "Hasta cuatro imágenes más grandes. Puede consumir más tokens.",
+  "Deutsch": "Bis zu vier größere Bilder. Das kann mehr Tokens verbrauchen.",
+  "Français": "Jusqu’à quatre images plus grandes. Cela peut utiliser plus de jetons.",
+  "한국어": "최대 4개의 큰 이미지를 보냅니다. 더 많은 토큰을 사용할 수 있습니다.",
+  "中文": "最多四张较大的图片。可能会消耗更多令牌。",
+  "العربية": "حتى أربع صور أكبر. قد يستهلك هذا المزيد من الرموز.",
+  "Tiếng Việt": "Tối đa bốn ảnh lớn hơn. Có thể tốn nhiều token hơn."
+ },
+ "One compact image. Shorten the range to focus on fast motion.": {
+  "日本語": "小さな画像1枚を送信します。速い動きは範囲を絞って確認できます。",
+  "Español": "Una imagen compacta. Acorta el intervalo para ver movimientos rápidos.",
+  "Deutsch": "Ein kompaktes Bild. Verkürze den Zeitraum für schnelle Bewegungen.",
+  "Français": "Une image compacte. Raccourcissez la plage pour cibler les mouvements rapides.",
+  "한국어": "작은 이미지 한 장을 보냅니다. 빠른 동작은 구간을 좁혀 확인하세요.",
+  "中文": "一张紧凑的图片。缩短时间范围可聚焦快速动作。",
+  "العربية": "صورة واحدة صغيرة. قلّص النطاق للتركيز على الحركة السريعة.",
+  "Tiếng Việt": "Một ảnh nhỏ gọn. Thu hẹp khoảng thời gian để xem chuyển động nhanh."
+ },
+ "Choose a time range within the video.": {
+  "日本語": "動画内の時間範囲を選択してください。",
+  "Español": "Elige un intervalo dentro del vídeo.",
+  "Deutsch": "Wähle einen Zeitraum innerhalb des Videos.",
+  "Français": "Choisissez une plage dans la vidéo.",
+  "한국어": "동영상 안에서 시간 범위를 선택하세요.",
+  "中文": "请选择视频内的时间范围。",
+  "العربية": "اختر نطاقًا زمنيًا ضمن الفيديو.",
+  "Tiếng Việt": "Chọn khoảng thời gian trong video."
+ },
+ "Smart sends up to 24 frames in one image. Click a video to narrow the time range or choose Detailed for up to 96 frames. Select Resample to preview your changes. Audio stays local.": {
+  "日本語": "スマートでは最大24フレームを1枚の画像にまとめて送ります。動画をクリックして範囲を絞るか、詳細を選んで最大96フレームを使えます。再抽出で変更を確認できます。音声は送信されません。",
+  "Español": "El modo inteligente envía hasta 24 fotogramas en una imagen. Haz clic en el vídeo para acortar el intervalo o elige Detallado para usar hasta 96 fotogramas. Selecciona Volver a muestrear para ver los cambios. El audio queda en el equipo.",
+  "Deutsch": "Smart sendet bis zu 24 Bilder in einer Übersicht. Klicke auf das Video, um den Zeitraum einzugrenzen, oder wähle Detailliert für bis zu 96 Bilder. Mit Neu abtasten siehst du die Änderungen. Audio bleibt lokal.",
+  "Français": "Le mode Intelligent envoie jusqu’à 24 vues en une image. Cliquez sur la vidéo pour raccourcir la plage ou choisissez Détaillé pour aller jusqu’à 96 vues. Sélectionnez Rééchantillonner pour voir le résultat. L’audio reste sur votre appareil.",
+  "한국어": "스마트는 최대 24프레임을 한 이미지로 보냅니다. 동영상을 눌러 구간을 좁히거나 상세를 선택해 최대 96프레임을 사용하세요. 다시 샘플링을 선택하면 변경 사항을 미리 볼 수 있습니다. 오디오는 로컬에 남습니다.",
+  "中文": "智能模式将最多 24 帧合成一张图片发送。点击视频缩短时间范围，或选择详细模式以使用最多 96 帧。选择重新采样来预览更改。音频保留在本地。",
+  "العربية": "يرسل الوضع الذكي حتى 24 إطارًا في صورة واحدة. انقر على الفيديو لتقليص النطاق أو اختر الوضع المفصّل لاستخدام حتى 96 إطارًا. اختر إعادة أخذ العينات لمعاينة التغييرات. يبقى الصوت محليًا.",
+  "Tiếng Việt": "Chế độ thông minh gửi tối đa 24 khung hình trong một ảnh. Nhấn vào video để thu hẹp thời gian hoặc chọn Chi tiết để dùng tối đa 96 khung hình. Chọn Lấy mẫu lại để xem trước thay đổi. Âm thanh vẫn ở trên máy."
+ },
  "Previous conversation": {
   "日本語": "前の会話",
   "Español": "Conversación anterior",

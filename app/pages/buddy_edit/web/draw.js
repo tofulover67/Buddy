@@ -22,8 +22,20 @@ function drawLayer(ctx, layer, frame) {
         for (const child of layer.layers) drawLayer(ctx, child, frame);
     } else {
         const path = new Path2D(layer.path || "");
-        if (layer.rect) path.rect(...layer.rect);
-        if (layer.ellipse) path.ellipse(...layer.ellipse, 0, 0, 2*Math.PI);
+        if (!layer.path) {
+            const [x, y, w, h] = layer.rect || layer.ellipse;
+            const [cols, rows, dx, dy] = layer.repeat || [1, 1, 0, 0];
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const cx = x + c*dx, cy = y + r*dy;
+                    if (layer.rect) path.rect(cx, cy, w, h);
+                    else {
+                        path.moveTo(cx + w, cy);
+                        path.ellipse(cx, cy, w, h, 0, 0, 2*Math.PI);
+                    }
+                }
+            }
+        }
         ctx.fillStyle = paint(layer.fill);
         ctx.fill(path);
     }

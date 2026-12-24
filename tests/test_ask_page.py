@@ -206,7 +206,156 @@ class AnswerTests(unittest.TestCase):
         self.assertEqual([b["body"] for b in self.page.chats.blocks][1:], ["How do I add a window?"])
         self.assertEqual(len(Worker.made), 2)
 
+    def test_interrupt_revises_one_turn_and_ignores_superseded_replies(self):
+        self.ask("First question")
+        self.answer("First answer")
+        old = self.ask("Make a winter forest.", focus=True)
+        self.page._on_delta("Ignore this draft")
+        token = self.last("controls")["request"]
+        update = dict(request=token, text="Use pines only.")
+        with mock.patch.object(self.page, "_build_agent", return_value=object()) as build:
+            self.page.on_interrupt(update)
+            build.assert_called_once_with(prefetch_focus=True)
+        current = self.page._worker
+        self.assertTrue(old.stopped)
+        self.assertEqual(self.last("stream"), {"html": ""})
+        self.assertEqual(self.last("interrupted")["request"], token)
+        self.assertEqual(current.history, old.history)
+        self.assertIn("Make a winter forest.", current.question)
+        self.assertTrue(current.question.endswith("Use pines only."))
+        self.page.on_interrupt(update)
+        self.page.on_stop({"request": token})
+        self.assertIs(self.page._worker, current)
+        self.page.sender = lambda: old
+        self.page._on_delta("Late text")
+        self.answer("Late answer", proposed_action=object(), edits={"graph": object()})
+        self.page._clear_worker()
+        self.assertIs(self.page._worker, current)
+        self.assertEqual(self.page._draft, "")
+        self.assertIsNone(self.page._proposal)
+        self.page.sender = lambda: current
+        self.answer("Pines.")
+        self.assertEqual(len(self.page.chats.blocks), 5)
+        self.assertEqual([m["content"] for m in self.page.chats.history],
+                         ["First question", "First answer", current.question, "Pines."])
+        self.page.on_regenerate()
+        self.assertEqual(Worker.made[-1].question, current.question)
+
+    def test_interrupt_keeps_original_visuals_and_accepts_more(self):
+        clip = chat_page.pictures.Picture("AAAA", 20, 20, "preview", video=[3000, 12])
+        still = chat_page.pictures.Picture("BBBB", 20, 20, "still")
+        self.page.pictures = [clip]
+        self.ask("Compare these.")
+        self.page.pictures = [still]
+        for text in ("", "Focus on color."):
+            self.page.on_interrupt(dict(request=self.last("controls")["request"], text=text))
+        current = self.page._worker
+        self.assertEqual(current.images, [clip.for_model(), still.for_model()])
+        self.assertEqual(current.question.count("00:03.000"), 1)
+        self.assertIn("Focus on color.", current.question)
+        self.assertEqual(self.page.pictures, [])
+        self.assertEqual(self.page.chats.blocks[-1]["images"], ["preview", "still"])
+        self.answer("Similar.")
+        self.assertIn("one video", self.page.chats.history[0]["content"])
+        self.assertEqual(self.page._pending_images, [])
+
+    def test_invalid_interrupt_leaves_the_original_running(self):
+        first = self.ask()
+        token = self.last("controls")["request"]
+        for value in ("  ", None, [], False):
+            self.page.on_interrupt(dict(request=token, text=value))
+        with mock.patch.object(self.page, "_build_agent", return_value=mock.Mock()):
+            self.page.on_interrupt(dict(request=token, text="Only on the original model"))
+        self.page.pictures = [mock.Mock()] * 5
+        self.page.on_interrupt(dict(request=token, text="Too many attachments"))
+        self.assertFalse(first.stopped)
+        self.assertEqual(len(self.page.pictures), 5)
+        self.answer("Finished.")
+        self.page.on_interrupt(dict(request=token, text="Too late"))
+        self.assertEqual(Worker.made, [first])
+        self.assertFalse(any(k == "interrupted" for k, _ in self.events))
+
     # ------------------------------------------------ regenerate, edit
+
+    def test_dropped_video_previews_and_retries_keep_only_timestamped_samples(self):
+        from PIL import Image
+        from pages.manual_chat import video
+        clip = video._sheet([(0, Image.new("RGB", (320, 180), "blue")),
+                             (1, Image.new("RGB", (320, 180), "red"))], 2)
+        with mock.patch.object(video, "prepare", return_value=clip):
+            self.page.on_files_dropped(["example.MOV"])
+        self.assertTrue(self.last("pictures")["items"][0]["video"])
+        self.page.on_preview_attachment({"index": 0})
+        self.assertTrue(self.last("lightbox")["url"].endswith(clip.data))
+        request = self.ask("")
+        self.assertIn("00:02.000", request.question)
+        self.assertNotIn("example.MOV", request.question)
+        self.assertEqual(request.images, [clip.for_model()])
+        self.assertEqual(self.last("pictures")["items"], [])
+        self.answer("Blue then red.")
+        self.assertIn("one video", self.page.chats.history[0]["content"])
+        self.assertNotIn("example.MOV", str(self.page.chats.to_data()))
+        self.page._views.clear()
+        self.page.on_regenerate()
+        self.assertEqual(Worker.made[-1].question, request.question)
+        self.assertEqual(Worker.made[-1].images, request.images)
+
+    def test_one_video_with_four_sheets_survives_interrupt_reload_and_retry(self):
+        from pages.manual_chat import chat_store
+        import base64
+        def picture(n):
+            raw = bytes([n]) * 3
+            data = base64.b64encode(raw).decode("ascii")
+            return chat_page.pictures.Picture(data, 10, 10, "data:image/jpeg;base64," + data, raw)
+        clip = picture(0)
+        clip.source = "example.mp4"
+        clip.more = tuple(picture(i) for i in range(1, 4))
+        clip.video = [4000, 96, 0, 4000, [round(i*1000/24) for i in range(96)], [1, 3, 0]]
+        clip.detailed = True
+        self.page.pictures = [clip]
+        original = self.ask("Match movement")
+        self.assertEqual(len(original.images), 4)
+        self.page.pictures = [picture(4)]
+        self.page.on_interrupt({"request": self.page._active_request(), "text": "Use this color"})
+        revised = self.page._worker
+        self.assertEqual(len(revised.images), 5)
+        self.assertEqual((self.page._pending_pictures, self.page._pending_videos), (1, 1))
+        self.answer("Done.")
+        self.page.chats, _ = chat_store.load(self.folder)
+        self.page._views.clear()
+        question = self.page.chats.blocks[-2]
+        self.assertNotIn("example.mp4", str(self.page.chats.to_data()))
+        self.assertEqual(len(question["views"]), 5)
+        self.page.on_open_picture({"i": 1, "n": 0})
+        self.assertEqual(len(self.last("lightbox")["more"]), 3)
+        self.assertEqual(self.page._sent_picture({"i": 1, "n": 1})[0], picture(4).view)
+        self.page.on_regenerate()
+        self.assertEqual(Worker.made[-1].images, revised.images)
+        self.assertEqual(Worker.made[-1].question, revised.question)
+
+    def test_resampling_uses_only_the_pending_source_and_keeps_it_on_cancel(self):
+        clip = chat_page.pictures.Picture("AAAA", 20, 20, "preview",
+                                         video=[1000, 1, 0, 1000, [0], []], source="sample.mp4")
+        self.page.pictures = [clip]
+        options = {"index": 0, "start": 100, "end": 900, "detailed": True, "path": "other.mp4"}
+        with mock.patch.object(chat_page.video, "prepare", side_effect=InterruptedError) as prepare:
+            self.page.on_resample_video(dict(options, end=2000))
+            prepare.assert_not_called()
+            self.page.on_resample_video(options)
+            prepare.assert_called_once_with("sample.mp4", mock.ANY, start_ms=100, end_ms=900, detailed=True)
+        self.assertIs(self.page.pictures[0], clip)
+        self.page.on_preview_attachment({"index": 0})
+        self.assertNotIn("sample.mp4", str(self.last("lightbox")))
+
+    def test_video_cancellation_and_removal_leave_no_attachment(self):
+        with mock.patch.object(chat_page.video, "prepare", side_effect=InterruptedError):
+            self.page.on_files_dropped(["cancel.mp4"])
+        self.assertEqual(self.page.pictures, [])
+        with mock.patch.object(chat_page.video, "prepare", return_value=chat_page.pictures.Picture(
+                "AAAA", 20, 20, "preview", video=[3000, 12])):
+            self.page.on_files_dropped(["short.MXF"])
+        self.page.on_remove_picture({"index": 0})
+        self.assertEqual(self.last("pictures")["items"], [])
 
     def test_regenerate_asks_again_without_the_old_answer(self):
         self.ask("First?")
@@ -396,6 +545,18 @@ class ThreadTests(unittest.TestCase):
         self.assertEqual(self.page.chats.blocks[-1]["body"], "Open the Window palette and pick a shape")
         self.assertEqual([value for name, value in self.events if name == "stream"][-1], {"html": ""})
         self.until(lambda: self.page._worker is None)            # and its thread is tidied away
+
+    def test_interrupt_replaces_a_live_stream_and_retires_both_threads(self):
+        old = self.model(["old"] * 400)
+        self.page.on_send({"text": "Tell me everything"})
+        self.until(lambda: len(self.page._draft) > 20)
+        self.model(["Short", "answer."])
+        self.page.on_interrupt({"request": self.page._active_request(), "text": "Keep it short"})
+        self.until(lambda: self.page._worker is None and not self.page._stopped)
+        self.assertLess(old.written, 400)
+        self.assertEqual(self.page.chats.blocks[-1]["body"], "Short answer.")
+        self.assertEqual(len(self.page.chats.history), 2)
+        self.assertIn("Keep it short", self.page.chats.history[0]["content"])
 
     def test_stop_ends_a_real_answer_part_way(self):
         model = self.model(["word"] * 400)

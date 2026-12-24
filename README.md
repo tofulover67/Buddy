@@ -15,7 +15,7 @@ Buddy's integrated tools include the following:
 
 - Animation (formerly Text Animator; Previews puts motion presets on the clips selected in Resolve - stills, video, Text+ - with the In on each clip's first frame and the Out on its last, and an Editor for presets of your own. 112 presets in packs - Essentials, Text, Loops (repeating to each clip's end), Camera (moves over the whole clip), Classic and Magic - with a Direction to turn the ones that travel, and channels beyond position, scale and rotation: blur, squash and stretch, reveal masks (wipes, iris, split, blinds), letter spacing, trails, a light sweep, colour split and 3D flips. Animate by plays a preset line by line, word by word or letter by letter on a Text+, a stagger apart in the order chosen, through Fusion's text Follower (`pages/text_animator/units.py`). Titles puts a word highlight - a box, a colour change or a pop - on Text+ captions, timed from Transcribe's word timings, with a strip to retime words. Zoom plays the selected clip (or an adjustment clip and everything under it) in Buddy with a track of zooms to edit - 13 kinds, from punch-ins to crash, impact and follow-pan zooms - copied between clips, previewed with the clip's grade, and put on as a Fusion Transform (`pages/text_animator/zoom.py`). Transitions puts Buddy's own Fusion transitions on the cuts between selected clips - motion, light and blur, wipes, glitch, paper and grunge, distortions, split screen and 3D - with a feel, length, amount, blur and colour (`pages/text_animator/transition.py`). Font styling and the older Text+ tools are on Subtitles)
 - Ask Buddy (chat agent: questions about Resolve answered from the Reference Manual, with citations. Can read your project; can change it only with your consent. See Ask Buddy below)
-- Buddy Edit (Windows preview). Describe a Fusion edit or a Color page grade, match a reference still locally or build a look with individual controls. See the [Buddy Edit guide](docs/buddy_edit.md).
+  On Windows, you can also [draft Fusion edits and color grades in chat](docs/buddy_edit.md).
 - Audio Assistant (new; an easier alternative to the Fairlight page for a clip's audio. Its Timeline tab mirrors the audio tracks with each clip's waveform, and sets clip volume, pan, fades, loudness to a target, Voice Isolation and the Dialogue Leveler, and a volume curve drawn on the clip that becomes Resolve keyframes. Buddy's own effects - rumble, hum, noise, de-esser, clarity, gate - heard before and after, then baked into a WAV beside the media; ducking under speech and riding a voice as editable curves; beat markers; the whole mix to a loudness target under a true-peak ceiling; an automixer for podcasts and interviews (each mic up only while its person talks, opening just before they start); and Fit to length, which ends a song on its own ending at the length wanted by cutting or repeating whole bars where the edit can't be heard. Its Sound Design tab listens to the music for its key, tempo and moments - drops, new sections, breaks, its last hit - and makes risers, impacts and whooshes in that key and tempo, synthesized by Buddy itself, placed so they land on those moments. Its Keys tab grew into DAW, below)
 - Audit (new; checks the open timeline before delivery - missing media and fonts, black gaps, flash frames, things turned off, unfinished titles, to-do markers, hard-to-read subtitles, frame rates, enlarged pictures - with one-click fixes, and Check sound: the mix's clipping, true peaks and loudness against a delivery target, and each clip's recording for clipping, dropouts, one-sided stereo, phase and pops)
 - Automation (new; named lists of steps from Buddy's tools that run one after another while you do something else - Create bins, Import a folder, Make proxies, Put the bin on a timeline, Sync, Sync external audio, Collapse and Shift from Project Setup, Transcribe the timeline from Subtitles, Check the timeline from Audit, and Save a version / Remove gaps from Command Center. Each step keeps its options; some - the folder to import, say - can be asked when it runs instead. A failed step stops the run and says why, with Resume from that step, and a notification says when it's finished. See `pages/automation/` and each tool's `automation.py`)
@@ -534,6 +534,22 @@ Manual and cites chapter and page, so you can check it. Type `help` in the
 chat for the current capability list — it is generated from the code, so it
 cannot drift.
 
+To ask about footage, select **+**, drop files into chat, or paste a local video
+file. Add up to four pictures or clips together. Click a video before sending
+to preview the samples, change the time range in seconds and select **Resample**.
+
+**Smart** checks for visual changes locally and sends up to 24 frames in one
+compact image, plus timing and relative change data. It skips repeated frames
+during holds. **Detailed** sends up to 96 frames across up to four larger
+images for closer inspection. This can use more tokens, particularly when a
+provider receives the images again during tool calls. The original video and
+audio stay on your computer. Retries reuse the saved samples.
+
+For fast animations, narrow the range around a transition. Buddy checks up to
+240 samples in ranges up to 45 seconds and uses a sparser overview for longer
+ranges. Sudden cuts and camera motion also count as visual changes. Timestamps
+are approximate and brief events between samples can be missed.
+
 Buddy manages the conversation and tool permissions for every provider.
 The model can request tools from the list Buddy supplies for this turn.
 Buddy checks each name and its arguments before dispatch, including streamed
@@ -556,6 +572,21 @@ build and animate native Fusion graphs, connect free inputs on existing nodes,
 overlay a scene, or insert up to eight compatible effects on one connection.
 Review the wire, order and values before applying. See [Fusion node support](docs/buddy_edit.md#fusion-node-support).
 
+For a textured 3D scene in the Windows preview, open a blank Fusion composition
+and ask “Build a snowy forest with free fir and pine models.” Ask Buddy searches
+the [Poly Haven catalog](https://polyhaven.com/models) locally after fetching
+its index. It requests metadata and thumbnails for candidate assets. Review
+the CC0 models, texture sizes, download estimate and node list. **Download and
+apply** fetches verified USD packages and builds the scene with native loaders,
+transforms, camera, lights and renderer. You can also request an unconnected
+model branch. Winter adds snowy ground and animated flakes. The original
+model textures stay unchanged.
+
+Keep the linked files in the model folder shown at confirmation. Include that
+folder when moving a project. Undo removes the nodes and keeps downloaded
+files available for reuse. For dense scenes, start with 1K textures and lighter
+models. Reducing texture resolution leaves polygon counts unchanged.
+
 In the Windows preview, ask “Organize my Fusion nodes into colored groups.”
 Buddy uses the wiring to arrange ungrouped branches in any open Fusion comp,
 including work made outside Buddy. Review the groups and apply once to add
@@ -571,10 +602,12 @@ Undo group. If either part has gone stale, request a fresh draft. An applied dra
 leaves the draft list so the next request can work on the live comp. Successful
 edit cards clear automatically. Keep an eye on any errors or partial builds.
 
-Ask Buddy has no fixed tool-call count. Longer runs may cost more.
-**Stop** cancels a request. Buddy pauses tool use after 15 minutes, repeated
-identical results or too much tool data. If it pauses after validating an
-edit, you can still review the draft. Nothing is applied automatically.
+Ask Buddy has no fixed time or tool-call limit for replies on any provider.
+Longer runs may cost more. Use **Stop** to cancel a request, including
+while the model is silent. The provider or network may still disconnect.
+Buddy pauses tool use after repeated identical results or too much tool data.
+If it pauses after validating an edit, you can still review the draft.
+Nothing is applied automatically.
 
 When connecting a custom server, check its own tools and privacy settings.
 Buddy controls what runs through Buddy. It cannot disable tools an independent
@@ -585,6 +618,12 @@ on before sending to see public model summaries where supported. All providers
 can show recent tool activity, and models that use tools can send short status
 updates. These may use extra tokens. The preview disappears when the reply
 ends or you switch it off. Buddy keeps it out of saved chats and exports.
+
+To change direction while Buddy is answering, type an update and select
+**Interrupt** or press Enter. Buddy cancels the current answer and starts
+again with your original question, all updates and any attachments. This
+can repeat tool calls and incur additional model usage. The revised request
+stays together as one turn for Edit and Regenerate.
 
 An answer appears as it is written (`llm.py` streams; a server that can't is
 asked the ordinary way, and Settings > AI has the switch). **Stop**, or Esc,
@@ -628,7 +667,7 @@ sessions. Use **Sign in with ChatGPT** if the CLI is signed out, then
 the login. Buddy never saves the credentials or falls back to API billing.
 If Buddy cannot find Codex, put the CLI on PATH and restart Resolve.
 
-Ask Buddy, Buddy Edit and subtitle translation share this cloud provider
+Ask Buddy and subtitle translation share this cloud provider
 and use your Codex allowance. Only Buddy's own tools are available in the
 temporary session. Project permissions and Apply still control changes.
 If Codex cannot confirm tool isolation, Buddy stops before sending the

@@ -11,7 +11,7 @@ from pages.buddy_edit import grade, motion
 
 
 def registry(available=True):
-    return [("Ask", SimpleNamespace(tool_id="buddy_edit", is_placeholder=not available))]
+    return [("Ask", SimpleNamespace(tool_id="manual_chat", editing_available=available, is_placeholder=False))]
 
 
 def call(kind, plan, **args):
@@ -53,6 +53,16 @@ class WorkspaceAgentTests(unittest.TestCase):
         self.assertFalse(result.edits or result.jobs)
         agent.connect_resolve.assert_not_called()
 
+    def test_old_sidebar_entry_merges_into_chat_and_keeps_it_visible(self):
+        from core import nav_layout
+        from core.tools_kb import get_tool
+        saved = [dict(type="tool", id="manual_chat", visible=False),
+                 dict(type="tool", id="buddy_edit", visible=True)]
+        self.assertEqual(nav_layout.reconcile(saved, registry()),
+                         [dict(type="tool", id="manual_chat", visible=True)])
+        self.assertIsNone(get_tool("buddy_edit", registry()))
+        self.assertIsNotNone(ManualAgent(None, Mock(), registry=registry()).editor)
+
     def test_unsupported_editor_stays_unavailable(self):
         agent = ManualAgent(None, Mock(), registry=registry(False))
         self.assertIsNone(agent.editor)
@@ -78,6 +88,28 @@ class WorkspaceAgentTests(unittest.TestCase):
             self.assertEqual(result.edits["motion"].indices, (0,))
             apply.assert_not_called()
 
+    def test_model_asset_limits_are_visible_before_and_during_graph_planning(self):
+        from pages.manual_chat import fusion_skills
+        agent = ManualAgent(None, Mock(), registry=registry())
+        for guide in (agent._system, agent.editor.guide("graph", {}), fusion_skills.GUIDES["scene3d"]):
+            self.assertIn("download assets", guide)
+            self.assertIn("Never substitute primitives", guide)
+
+    def test_invalid_plan_retries_are_bounded_and_keep_the_valid_draft(self):
+        client, connect = Mock(), Mock()
+        broken = ToolCall("bad", "draft_edit", dict(kind="graph", plan='{"rejected_field_marker":'))
+        client.chat.side_effect = [Reply(tool_calls=[call("color", grade.NEUTRAL)])] + [
+            Reply(tool_calls=[broken])] * 3
+        result = ManualAgent(None, client, connect, registry=registry()).ask("Adjust contrast.")
+        self.assertTrue(result.paused)
+        self.assertEqual(set(result.edits), {"color"})
+        self.assertEqual(client.chat.call_count, 4)
+        self.assertIn("draft_edit", result.error)
+        self.assertIn("plan", result.error)
+        self.assertIn("available for review", result.error)
+        self.assertNotIn("rejected_field_marker", result.error + str(client.chat.call_args))
+        connect.assert_not_called()
+
     def test_invalid_draft_never_replaces_a_valid_one(self):
         agent = ManualAgent(None, Mock(), registry=registry())
         result = AgentResult()
@@ -87,6 +119,22 @@ class WorkspaceAgentTests(unittest.TestCase):
         result = AgentResult()
         agent._dispatch(call("vectors", {"layers": []}), result)
         self.assertFalse(result.edits)
+
+    def test_large_vector_draft_keeps_detail_without_project_access(self):
+        client, connect = Mock(), Mock()
+        tiles = [dict(name=f"Panel {i}", fill="#667788", rect=[i*10, 12, 6, 6])
+                 for i in range(160)]
+        row = dict(name="Lights", fill="#FFDD00", repeat=[20, 16, 12, 13], ellipse=[20, 35, 2, 2])
+        art = dict(background="#123456", layers=tiles+[row])
+        guide = ToolCall("g", "edit_guide", dict(kind="vectors"))
+        client.chat.side_effect = [Reply(tool_calls=[guide]), Reply(tool_calls=[call("vectors", art)]),
+                                   Reply(content="Review the drawing.")]
+        agent = ManualAgent(None, client, connect, registry(), allow_reads=False)
+        result = agent.ask("Draw a new scene with panels and lights.")
+        self.assertFalse(result.error)
+        self.assertEqual(result.edits["vectors"].plan[0]["scene"], art)
+        self.assertIn("repeat", agent.editor.guide("vectors", {}))
+        connect.assert_not_called()
 
     def test_timed_artwork_in_two_calls_with_only_numeric_timing(self):
         client, connect = Mock(), Mock()

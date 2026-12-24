@@ -5,7 +5,6 @@ project writes and approval handlers are never registered here.
 """
 import hashlib
 import json
-import time
 from copy import deepcopy
 from itertools import count
 
@@ -14,6 +13,13 @@ class LLMError(RuntimeError):
     """A safe message to display when a request stops."""
 
     code = 0  # HTTP status where applicable
+
+
+class InvalidArguments(LLMError):
+    """Only Buddy's own tool names and schema details may enter a repair prompt."""
+
+    def __init__(self, name, reason):
+        super().__init__(f"Buddy blocked invalid arguments for {name}. {reason}")
 
 
 class ToolPause(LLMError):
@@ -27,7 +33,7 @@ class LLMCancelled(LLMError):
 AGENT_TOOLS = frozenset({
     "search_manual", "read_manual_page", "search_buddy_docs", "project_state",
     "describe_tool", "offer_tool", "propose_action", "use_buddy_tool",
-    "inspect_fusion", "edit_guide", "draft_edit", "fusion_skill", "fusion_reference", "report_progress",
+    "inspect_fusion", "edit_guide", "draft_edit", "fusion_skill", "fusion_reference", "search_models", "report_progress",
 })
 # Standalone calls for Settings and Buddy Edit have even smaller tool sets.
 CLIENT_TOOLS = AGENT_TOOLS | {"ping"}
@@ -100,6 +106,24 @@ def _matches(value, schema):
 ENCODED_OBJECTS = {"use_buddy_tool": ("options", 24000), "draft_edit": ("plan", 100000)}
 
 
+def _problem(args, schema):
+    # Never display a provider's values or unknown field names.
+    fields = schema.get("properties", {})
+    for key in schema.get("required", ()):
+        if key not in args:
+            return f"Missing required field '{key}'."
+    for key, spec in fields.items():
+        if key in args and not _matches(args[key], spec):
+            if "enum" in spec:
+                return f"Choose a listed value for '{key}'."
+            if "maxLength" in spec:
+                return f"'{key}' must be text up to {spec['maxLength']} characters."
+            return f"Check '{key}' against the required type ({spec['type']})."
+    if fields:
+        return "Only these fields are allowed: " + ", ".join(fields) + "."
+    return "This tool accepts no fields."
+
+
 class ToolSet:
     def __init__(self, specs, allowed=AGENT_TOOLS):
         self._schemas = {}
@@ -113,32 +137,46 @@ class ToolSet:
     def check(self, call):
         if not isinstance(call.name, str) or call.name not in self._schemas:
             raise LLMError(UNAVAILABLE)
-        if (not isinstance(call.arguments, dict) or not isinstance(call.id, str)
-                or not isinstance(call.signature, str)
-                or not _matches(arguments(call.arguments), self._schemas[call.name])):
+        if not isinstance(call.id, str) or not isinstance(call.signature, str):
             raise LLMError(INVALID)
+        if not isinstance(call.arguments, dict):
+            raise InvalidArguments(call.name, "Expected one complete JSON object with unique keys "
+                                   "and finite numbers.")
+        schema = self._schemas[call.name]
+        args = arguments(call.arguments)
+        if not _matches(args, schema):
+            raise InvalidArguments(call.name, _problem(args, schema))
         if call.name in ENCODED_OBJECTS:
             field, limit = ENCODED_OBJECTS[call.name]
-            raw = call.arguments.get(field)
+            raw = args.get(field)
             if not isinstance(raw, str) or len(raw) > limit:
-                raise LLMError(INVALID)
-            arguments(raw)
+                raise InvalidArguments(call.name, f"'{field}' must be text up to {limit} characters.")
+            try:
+                arguments(raw)
+            except LLMError:
+                raise InvalidArguments(call.name, f"'{field}' must encode one complete JSON object "
+                                       "with unique keys and finite numbers.") from None
+
+    def check_batch(self, calls):
+        # A correctable mistake must never mask a forbidden call later in the batch.
+        problem = None
+        for call in calls:
+            try:
+                self.check(call)
+            except InvalidArguments as exc:
+                problem = problem or exc
+        if problem:
+            raise problem
 
 
 class ToolGuard:
-    """Bound elapsed time, tool data and repeated results across one request."""
+    """Bound tool data and repeated results across one request."""
 
     def __init__(self):
-        self.started = time.monotonic()
         self.repeats = {}
         self.volume = 0
 
-    def check_time(self):
-        if time.monotonic() - self.started > 900:
-            raise ToolPause("Paused after 15 minutes. Review progress before continuing.")
-
     def run(self, call, execute):
-        self.check_time()
         text = execute(call)
         data = json.dumps([call.name, call.arguments, text], sort_keys=True, default=str).encode()
         key = hashlib.sha256(data).digest()
@@ -157,20 +195,34 @@ def run_turn(client, system, messages, specs, execute, *, on_text, cancelled, pr
 
     tools = ToolSet(specs)
     guard = ToolGuard()
+    repairs = 0
+    correction = ""
 
     def check_active():
         if cancelled():
             raise LLMCancelled("Stopped.")
-        guard.check_time()
 
     def execute_checked(call):
-        if cancelled():
-            raise LLMCancelled("Stopped.")
+        check_active()
         return guard.run(call, execute)
 
     def dispatch(call):
         tools.check(call)
         return execute_checked(call)
+
+    def repair(exc):
+        nonlocal repairs
+        check_active()
+        # Preserve progress on multi-step requests. Never run a rejected call,
+        # replay its arguments, or start a retry loop for a bad first request.
+        if not guard.repeats:
+            raise exc
+        if repairs >= 2:
+            raise ToolPause(f"{exc} Paused after two correction attempts.") from None
+        repairs += 1
+        progress("Correcting tool arguments…")
+        return (f"{exc} Nothing from that batch ran. Correct the call using the offered schema "
+                "or explain the limitation. Do not repeat completed steps.")
 
     for step in count():
         check_active()
@@ -179,19 +231,23 @@ def run_turn(client, system, messages, specs, execute, *, on_text, cancelled, pr
         if on_text is not None:
             options.update(on_text=on_text, cancelled=cancelled)
         if isinstance(client, LLMClient):
-            options.update(dispatch=dispatch, cancelled=cancelled)
+            options.update(dispatch=dispatch, cancelled=cancelled, on_invalid=repair)
             if on_summary:
                 options["on_summary"] = on_summary
-        reply = client.chat(system, messages, specs, **options)
-        if cancelled():
-            raise LLMCancelled("Stopped.")
-        if not reply.wants_tools:
-            return reply.content.strip()
-
-        # Validate the whole batch before any project read or draft.
-        check_active()
-        for call in reply.tool_calls:
-            tools.check(call)
+        try:
+            reply = client.chat(system + correction, messages, specs, **options)
+            check_active()
+            if not reply.wants_tools:
+                return reply.content.strip()
+            tools.check_batch(reply.tool_calls)
+        except InvalidArguments as exc:
+            # HTTP providers receive only a locally generated diagnostic for
+            # the next request. The last validated message history stays intact.
+            correction = "\n\n" + repair(exc)
+            if on_text is not None:
+                on_text(None)
+            continue
+        correction = ""
         if on_text is not None:
             on_text(None)
         messages.append(dict(role="assistant", content=reply.content, tool_calls=[

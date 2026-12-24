@@ -233,6 +233,7 @@
   "uDomeLight": {"inputs":{"SceneInput":"USD","TextureImage":"Image"},"order":[],"outputs":{"Output":"USD"}},
   "uDuplicate": {"inputs":{"SceneInput":"USD"},"order":["SceneInput"],"outputs":{"Output":"USD"},"integers":["FirstCopy","LastCopy","RandomSeed"]},
   "uImagePlane": {"inputs":{"Image":"Image"},"order":["Image"],"outputs":{"Output":"USD"}},
+  "uLoader": {"inputs":{},"order":[],"outputs":{"Output":"USD"}},
   "uMerge": {"inputs":{"SceneInput1":"USD","SceneInput2":"USD"},"order":["SceneInput1","SceneInput2"],"outputs":{"Output":"USD"}},
   "uProjector": {"inputs":{"SceneInput":"USD","TextureImage":"Image"},"order":[],"outputs":{"Output":"USD"}},
   "uRectLight": {"inputs":{"SceneInput":"USD"},"order":[],"outputs":{"Output":"USD"}},

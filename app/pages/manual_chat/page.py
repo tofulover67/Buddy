@@ -7,8 +7,8 @@ view is web/index.html + chat.js; everything it shows is decided here.
 Protocol (see core/web_page.py for the mechanism):
     to the view    transcript, append, controls, status, thinking, stream,
                    suggestions, compose, proposal, revert, offer, toast,
-                   pictures, chat_list
-    from the view  send, stop, regenerate, edit_last, copy, new_chat,
+                   pictures, chat_list, interrupted
+    from the view  send, stop, interrupt, regenerate, edit_last, copy, new_chat,
                    prev_chat, next_chat, export, apply_proposal,
                    discard_proposal, revert_change, open_tool, open_manual,
                    attach_image,
@@ -22,8 +22,7 @@ times a second (stream). Stop lets go of the worker at once - the request
 it's in ends at the next piece, or when the server answers - and whatever
 it says after that is ignored (_on_done looks at who sent it).
 
-Pictures (pictures.py) can go with a question - picked, pasted or dropped -
-for a model that can see them; only that question carries them.
+Pictures and sampled video frames go only with the question they accompany.
 
 Threading: agent.ask() makes several blocking HTTPS round trips, so it runs
 on a QThread worker and the page renders what the finished signal carries.
@@ -46,13 +45,14 @@ from __future__ import annotations
 
 import base64
 import os
+import sys
 import threading
 import time
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QBuffer, QEventLoop, QIODevice, QStandardPaths, QThread, QTimer, Signal
-from PySide6.QtWidgets import QApplication, QFileDialog
+from PySide6.QtCore import Qt, QBuffer, QEventLoop, QIODevice, QStandardPaths, QThread, QTimer, Signal
+from PySide6.QtWidgets import QApplication, QFileDialog, QProgressDialog
 
 from core.atomic_io import CorruptFileError
 from core.safe_http import RequestStop
@@ -62,7 +62,7 @@ from core.resolve_bridge import ResolveConnectionError
 from core.tools_kb import get_tool
 from core.web_page import WebToolPage
 
-from . import actions, chat_store, embedder, local_llama, manual_pdf, pictures
+from . import actions, chat_store, embedder, local_llama, manual_pdf, pictures, video
 from .agent import AgentResult, ManualAgent
 from .ask_folder import instructions_for_prompt
 from .config import (
@@ -95,8 +95,11 @@ from .resolve_ext import project_checkup, resolve_info
 from .settings_panel import ChatSettingsMixin
 from .workspace import WorkspaceMixin
 
-PICTURE_FILTER = "Pictures (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.tif *.tiff);;All files (*)"
 PICTURE_ENDINGS = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff")
+MEDIA_ENDINGS = PICTURE_ENDINGS + video.ENDINGS
+MEDIA_FILTER = ("Pictures and videos (" + " ".join("*" + suffix for suffix in MEDIA_ENDINGS)
+                + ");;Videos (" + " ".join("*" + suffix for suffix in video.ENDINGS)
+                + ");;Pictures (" + " ".join("*" + suffix for suffix in PICTURE_ENDINGS) + ")")
 MANUAL_POLL_MS = 15     # how often a question waiting for the manual looks whether it's loaded
 WAIT_NOTE_S = 10        # show elapsed request time after a quiet spell
 STREAM_MS = 70          # how often an answer being written is redrawn
@@ -167,6 +170,7 @@ class _CheckupWorker(QThread):
 
 class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
     tool_id = "manual_chat"
+    editing_available = sys.platform == "win32"
     display_name = "Ask Buddy"
     category = "Ask"
     web_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
@@ -187,6 +191,8 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
         self._manual_gen = 0                # a reload's load replaces an older one still running
         self._manual_loaded.connect(self._on_manual_loaded)
         self._worker = None
+        self._request_id = 0
+        self._pending_images = []
         self._stopped = []                  # workers let go of by Stop, until their thread ends
         self._draft = ""                    # the answer so far, while it streams
         self._stream_timer = QTimer(self)
@@ -229,6 +235,7 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
         self.pictures = []              # pictures.Picture, waiting to go with the next question
         self._views = {}                # sent pictures' larger copies, by file name - this run's, saved or not
         self._pending_pictures = 0
+        self._pending_videos = 0
 
     def working_on(self):
         if self._sending:
@@ -495,13 +502,19 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
         self.emit("chat_list", {"items": self.chats.summaries(self._chat_query),
                                 "current": self.chats.index, "query": self._chat_query})
 
+    def _active_request(self):
+        if self._sending and not self._editing and self._worker is not None:
+            return self._request_id
+        return None
+
     def _push_controls(self):
         chats = self.chats
         turn = None if self._sending else chats.last_turn()
         self.emit("controls", {
             "sending": self._sending,
             # Only a question to the model can be stopped; a check-up is over in a moment.
-            "can_stop": self._sending and not self._editing and self._worker is not None,
+            "can_stop": self._active_request() is not None,
+            "request": self._active_request(),
             # The last question and its answer, by block: where Edit and Regenerate go.
             "redo": {"q": turn[0], "a": turn[1]} if turn else None,
             "turns": chats.turns,
@@ -534,20 +547,20 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
     # ----------------------------------------------------------- pictures
 
     def on_attach_image(self, _payload=None):
-        paths, _chosen = QFileDialog.getOpenFileNames(self, tr("Add pictures"), "", tr_filter(PICTURE_FILTER))
+        paths, _chosen = QFileDialog.getOpenFileNames(self, tr("Add pictures or videos"), "", tr_filter(MEDIA_FILTER))
         self._add_picture_files(paths)
 
     def on_files_dropped(self, paths):
-        pictures_ = [p for p in paths if p.lower().endswith(PICTURE_ENDINGS)]
+        pictures_ = [p for p in paths if p.lower().endswith(MEDIA_ENDINGS)]
         if not pictures_:
-            self._toast("Only pictures can be added – PNG, JPEG, WebP, GIF, BMP or TIFF.")
+            self._toast("Add a picture or a video such as MP4, MOV, MXF or WebM.")
         self._add_picture_files(pictures_)
 
     def on_paste_image(self, _payload=None):
         clipboard = QApplication.clipboard()
         mime = clipboard.mimeData()
         files = [u.toLocalFile() for u in (mime.urls() if mime is not None and mime.hasUrls() else [])
-                 if u.isLocalFile() and u.toLocalFile().lower().endswith(PICTURE_ENDINGS)]
+                 if u.isLocalFile() and u.toLocalFile().lower().endswith(MEDIA_ENDINGS)]
         if files:
             self._add_picture_files(files)
             return
@@ -558,8 +571,67 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
             image.save(buffer, "PNG")
             self._add_picture(bytes(buffer.data()))
 
+    def _add_video(self, path, replace=None, **options):
+        # Keep decoding off the UI thread. The modal prevents sending a partial set.
+        dialog = QProgressDialog(tr("Sampling video frames…"), tr("Cancel"), 0, 0, self)
+        dialog.setWindowModality(Qt.WindowModality.ApplicationModal)
+        stopped = threading.Event()
+        dialog.canceled.connect(stopped.set)
+        result = []
+
+        def decode():
+            try:
+                result.append(video.prepare(path, stopped.is_set, **options))
+            except InterruptedError:
+                pass
+            except pictures.PictureError as exc:
+                result.append(str(exc))
+            except Exception:
+                result.append(video.BAD_CLIP)
+
+        worker = threading.Thread(target=decode, daemon=True)
+        dialog.show()
+        worker.start()
+        self._wait_for(worker)
+        cancelled = stopped.is_set()
+        dialog.close()
+        dialog.deleteLater()
+        if cancelled or not result:
+            return False
+        if isinstance(result[0], str):
+            self._toast(result[0])
+        else:
+            if replace is None:
+                self.pictures.append(result[0])
+            else:
+                self.pictures[replace] = result[0]
+            self._push_pictures()
+        return True
+
+    def on_resample_video(self, payload):
+        # The view can only select an existing attachment, never supply a file path.
+        if not isinstance(payload, dict):
+            return
+        index, start, end = (payload.get(k) for k in ("index", "start", "end"))
+        if any(type(v) is not int for v in (index, start, end)) or not 0 <= index < len(self.pictures):
+            return
+        pic = self.pictures[index]
+        if not pic.video or not pic.source or not 0 <= start < end <= pic.video[0]:
+            return
+        self._add_video(pic.source, replace=index, start_ms=start, end_ms=end,
+                        detailed=payload.get("detailed") is True)
+        if index < len(self.pictures) and self.pictures[index] is not pic:
+            self.on_preview_attachment({"index": index})
+
     def _add_picture_files(self, paths):
         for path in paths:
+            if len(self.pictures) >= pictures.MAX_PICTURES:
+                self._toast(f"Up to {pictures.MAX_PICTURES} attachments per question.")
+                break
+            if path.lower().endswith(video.ENDINGS):
+                if not self._add_video(path):
+                    break
+                continue
             try:
                 if os.path.getsize(path) > pictures.MAX_INPUT_BYTES:
                     raise pictures.PictureError(f"{os.path.basename(path)} is too big to send.")
@@ -576,7 +648,7 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
 
     def _add_picture(self, data: bytes) -> bool:
         if len(self.pictures) >= pictures.MAX_PICTURES:
-            self._toast(f"Up to {pictures.MAX_PICTURES} pictures per question.")
+            self._toast(f"Up to {pictures.MAX_PICTURES} attachments per question.")
             return False
         try:
             self.pictures.append(pictures.prepare(data))
@@ -585,6 +657,18 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
             return True
         self._push_pictures()
         return True
+
+    def on_preview_attachment(self, payload):
+        index = (payload or {}).get("index")
+        if type(index) is int and 0 <= index < len(self.pictures):
+            pic = self.pictures[index]
+            options = None
+            if pic.source and pic.video:
+                options = {"index": index, "duration": pic.video[0], "detailed": pic.detailed, "activity": pic.video[5],
+                           "start": pic.video[2], "end": pic.video[3]}
+            urls = [f"data:{pictures.MIME};base64,{sheet.data}" for sheet in pic.pages]
+            self.emit("lightbox", {"pending": True, "title": video.label(pic.video),
+                                   "url": urls[0], "more": urls[1:], "options": options})
 
     def on_remove_picture(self, payload):
         index = (payload or {}).get("index")
@@ -598,10 +682,19 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
             where = "stay on this PC" if llm.local else f"go to {llm.label} with your question"
         except Exception:  # noqa: BLE001 - settings half filled in
             where = "go to your AI provider with your question"
+        note = f"Pictures {where}. The model has to be one that can see images."
+        if any(p.video for p in self.pictures):
+            note = (f"Pictures and timestamped video frames {where}. The original video and audio stay local. "
+                    "Click a video to change its range or detail level.")
         self.emit("pictures", {
             "available": pictures.AVAILABLE,
-            "items": [{"preview": p.preview, "label": f"{p.w} x {p.h}"} for p in self.pictures],
-            "note": f"Pictures {where}. The model has to be one that can see images.",
+            "items": [{"preview": p.preview, "video": bool(p.video),
+                       "duration": video.timestamp(p.video[3]-p.video[2] if len(p.video) == 6 else p.video[0])
+                       if p.video else "",
+                       "pages": len(p.pages), "detailed": p.detailed,
+                       "frames": p.video[1] if p.video else 0,
+                       "label": video.label(p.video) or f"{p.w} x {p.h}"} for p in self.pictures],
+            "note": note,
         })
 
     def _keep_view(self, data: bytes) -> str:
@@ -616,17 +709,7 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
                 pass                    # it still opens this run
         return name
 
-    def _sent_picture(self, payload):
-        """(larger JPEG bytes, or the preview's data: URL) for a picture in
-        the open chat - payload {i: block, n: picture}."""
-        try:
-            block = self.chats.blocks[int((payload or {}).get("i"))]
-            n = int((payload or {}).get("n"))
-            preview = block["images"][n]
-        except (TypeError, ValueError, IndexError, KeyError):
-            return None, ""
-        views = block.get("views") or []
-        name = views[n] if n < len(views) else ""
+    def _view_data(self, name):
         data = self._views.get(name)
         if data is None:
             path = chat_store.picture_path(self.ask_folder, name)
@@ -634,16 +717,49 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
                 data = path.read_bytes() if path is not None else None
             except OSError:
                 data = None
-        return data, preview
+        return data
+
+    @staticmethod
+    def _view_names(block, n):
+        # One preview per attachment, one view per sheet in display order.
+        clips = block.get("clips") or []
+        start = sum(video.sheets(c) for c in clips[:n]) + max(0, n-len(clips))
+        size = video.sheets(clips[n] if n < len(clips) else None)
+        return (block.get("views") or [])[start:start+size]
+
+    def _sent_picture(self, payload):
+        try:
+            block = self.chats.blocks[int((payload or {}).get("i"))]
+            n = int(payload.get("n"))
+            part = int(payload.get("part", 0))
+            if n < 0 or part < 0:
+                return None, ""
+            preview = block["images"][n]
+            names = self._view_names(block, n)
+        except (TypeError, ValueError, IndexError, KeyError, AttributeError):
+            return None, ""
+        data = self._view_data(names[part]) if part < len(names) else None
+        return data, preview if not part else ""
 
     def on_open_picture(self, payload):
-        """A sent picture, larger - an older chat's (from before the larger
-        copies were kept) opens its preview."""
+        """Open every saved sheet of a clip. A legacy picture can fall back to its preview."""
         data, preview = self._sent_picture(payload)
         if data is None and not preview:
             return
-        url = f"data:{pictures.MIME};base64,{base64.b64encode(data).decode('ascii')}" if data else preview
-        self.emit("lightbox", {"i": (payload or {}).get("i"), "n": (payload or {}).get("n"), "url": url})
+        index, number = int(payload["i"]), int(payload["n"])
+        block = self.chats.blocks[index]
+        clips = block.get("clips") or []
+        title = video.label(clips[number]) if 0 <= number < len(clips) else ""
+        def url(blob):
+            return f"data:{pictures.MIME};base64,{base64.b64encode(blob).decode('ascii')}"
+        more = []
+        for name in self._view_names(block, number)[1:]:
+            part = self._view_data(name)
+            if not part:
+                break
+            more.append(url(part))
+        self.emit("lightbox", {"i": index, "n": number, "url": url(data) if data else preview,
+                               "more": more, "title": title})
 
     def on_save_picture(self, payload):
         data, preview = self._sent_picture(payload)
@@ -674,13 +790,16 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
         if (not question and not self.pictures) or self._sending:
             return
         if not question:
-            question = "Take a look at this picture." if len(self.pictures) == 1 else "Take a look at these pictures."
+            if any(p.video for p in self.pictures):
+                question = "Describe the visuals and motion in the attached video references."
+            else:
+                question = "Take a look at this picture." if len(self.pictures) == 1 else "Take a look at these pictures."
         replaced = self._drop_last_turn() if (payload or {}).get("replace") else None
 
         # Answered here, before the retriever is even loaded: "help" should
         # be instant and free, and it must describe what Buddy can actually
         # do rather than what a model guesses it can do.
-        if is_help(question):
+        if is_help(question) and not self.pictures and not (replaced and replaced.get("images")):
             self._append(YOU, question, raw=True)
             enabled = bool(self.settings.get("allow_project_writes", False))
             self._append(BUDDY, help_text(enabled) + self._job_help(enabled), copyable=True)
@@ -690,11 +809,13 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
         self.achieve("questions", 1)
         sent, self.pictures = self.pictures, []
         if sent or replaced is None:
-            previews, views = [p.preview for p in sent], [self._keep_view(p.view) for p in sent]
-            images = [p.for_model() for p in sent]
+            previews = [p.preview for p in sent]
+            views = [self._keep_view(sheet.view) for p in sent for sheet in p.pages]
+            images = [sheet.for_model() for p in sent for sheet in p.pages]
+            clips = [p.video for p in sent]
         else:
-            previews, views, images = self._pictures_again(replaced)
-        self._ask(question, images, previews, views, focus=bool((payload or {}).get("focus")))
+            previews, views, images, clips = self._pictures_again(replaced)
+        self._ask(question, images, previews, views, clips=clips, focus=bool((payload or {}).get("focus")))
 
     def on_regenerate(self, _payload=None):
         """The last question, asked again: its answer comes off the
@@ -704,8 +825,8 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
         question = self._drop_last_turn()
         if question is None:
             return
-        previews, views, images = self._pictures_again(question)
-        self._ask(question["body"], images, previews, views)
+        previews, views, images, clips = self._pictures_again(question)
+        self._ask(question["body"], images, previews, views, clips=clips)
 
     def on_edit_last(self, _payload=None):
         """Edit was pressed on the last question: its words go to the
@@ -734,23 +855,22 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
         asked again, from the larger copies kept when it was first sent. A
         picture whose copy is gone (saving was off, an older chat) isn't
         sent again, and isn't shown as if it had been."""
-        previews, views, images = [], [], []
-        for n, name in enumerate(block.get("views") or []):
-            data = self._views.get(name)
-            if data is None:
-                path = chat_store.picture_path(self.ask_folder, name)
-                try:
-                    data = path.read_bytes() if path is not None else None
-                except OSError:
-                    data = None
-            if data is None or n >= len(block.get("images") or []):
-                continue
-            previews.append(block["images"][n])
-            views.append(name)
-            images.append({"mime": pictures.MIME, "data": base64.b64encode(data).decode("ascii")})
-        return previews, views, images
+        previews, views, images, clips = [], [], [], []
+        saved = block.get("clips") or []
+        for n, preview in enumerate(block.get("images") or []):
+            meta = saved[n] if n < len(saved) else None
+            names = self._view_names(block, n)
+            parts = [self._view_data(name) for name in names]
+            if len(parts) != video.sheets(meta) or not all(parts):
+                continue  # Never describe a partial series as a complete video.
+            previews.append(preview)
+            views.extend(names)
+            images.extend({"mime": pictures.MIME, "data": base64.b64encode(data).decode("ascii")}
+                          for data in parts)
+            clips.append(meta)
+        return previews, views, images, clips
 
-    def _ask(self, question, images, previews, views, focus=False):
+    def _ask(self, question, images, previews, views, focus=False, clips=()):
         """Put the question in the conversation and start the worker on it."""
         if self._retriever is None:
             self._load_manual_now()
@@ -758,20 +878,35 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
 
         if self._jobs:
             self._clear_jobs()
-        self._pending_question = question
-        self._pending_pictures = len(previews)
-        self._append(YOU, question, images=previews, raw=True, views=views, asked=True)
+        self._pending_focus = focus
+        block = self._append(YOU, question, images=previews, raw=True, views=views, clips=clips, asked=True)
+        self._start_answer(self._build_agent(prefetch_focus=focus), block, images)
+
+    @staticmethod
+    def _target(agent):
+        # A change in Settings mustn't silently forward an in-flight question
+        # or its attachments to a different provider when interrupted.
+        llm = getattr(agent, "llm", None)
+        return tuple(getattr(llm, key, None) for key in ("provider", "base_url", "model"))
+
+    def _start_answer(self, agent, block, images):
+        self._request_id += 1
+        self._pending_target = self._target(agent)
+        self._pending_question = block["body"]
+        self._pending_images = images
+        clips = block.get("clips", [])
+        self._pending_videos = sum(map(bool, clips))
+        self._pending_pictures = len(block["images"]) - self._pending_videos
         self._push_pictures()
         self._draft = ""
         self._set_sending(True)
 
         chat = self.chats.current
-        agent = self._build_agent(prefetch_focus=focus)
         if getattr(agent, "editor", None) and agent.allow_reads:
             agent.editor.focus = self._fusion_focus
         if getattr(agent, "editor", None):
             agent.editor.built_artwork = self._built_artwork
-        self._worker = _AgentWorker(agent, question,
+        self._worker = _AgentWorker(agent, video.prompt(self._pending_question, clips),
                                     self.chats.history_for_model(), images=images or None,
                                     stream=bool(self.settings.get("stream_answers", True)),
                                     summary=chat.summary, fold=self.chats.to_fold())
@@ -843,17 +978,59 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
         self.emit("stream", {"html": ""})
         return draft
 
+    def _detach_answer(self):
+        worker, self._worker = self._worker, None
+        self._stopped.append(worker)        # kept until its thread ends (_clear_worker)
+        worker.stop()
+        return self._end_stream()
+
+    def on_interrupt(self, payload):
+        """Revise the active turn. Only the replacement can publish an answer,
+        draft, or proposal. Keep the original media at full request quality."""
+        if not isinstance(payload, dict) or type(payload.get("request")) is not int:
+            return
+        request = payload["request"]
+        text = payload.get("text")
+        if request != self._active_request() or not isinstance(text, str):
+            return
+        text = text.strip()
+        if not text and not self.pictures:
+            return
+        if self._pending_pictures + self._pending_videos + len(self.pictures) > pictures.MAX_PICTURES:
+            self._toast(f"Up to {pictures.MAX_PICTURES} attachments per question.")
+            return
+        turn = self.chats.last_turn()
+        if not turn or turn[1] is not None:
+            return
+        agent = self._build_agent(prefetch_focus=self._pending_focus)
+        if self._target(agent) != self._pending_target:
+            self._toast("The model changed. Stop this answer and review your question before sending again.")
+            return
+
+        self._detach_answer()
+        block = self.chats.blocks[turn[0]]
+        update = text or tr("Use the additional attachments too.")
+        block["body"] += "\n\n**" + tr("Revised instructions") + "**\n" + update
+        images = list(self._pending_images)
+        for pic in self.pictures:
+            block["images"].append(pic.preview)
+            block["views"].extend(self._keep_view(sheet.view) for sheet in pic.pages)
+            block["clips"].append(pic.video)
+            images.extend(sheet.for_model() for sheet in pic.pages)
+        self.pictures = []
+        self._persist_chats()
+        self.emit("interrupted", {"request": request, "text": payload["text"], "block": block_view(turn[0], block)})
+        self._start_answer(agent, block, images)
+
     def on_stop(self, _payload=None):
         """Stop the answer on its way. What had been written stays, marked
         as stopped - and out of what the model is re-sent, where half an
         answer would read as a whole one."""
-        worker = self._worker
-        if self._editing or worker is None or not self._sending:
+        if self._active_request() is None:
             return
-        worker.stop()
-        self._worker = None
-        self._stopped.append(worker)        # kept until its thread ends (_clear_worker)
-        draft = hide_followups(self._end_stream()).strip()
+        if isinstance(_payload, dict) and _payload.get("request", self._request_id) != self._request_id:
+            return
+        draft = hide_followups(self._detach_answer()).strip()
         self._set_sending(False)
         if draft:
             self._append(BUDDY, draft, copyable=True, raw=True, answer=True, stopped=True)
@@ -892,6 +1069,7 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
         if sending:
             self._wait_timer.start()
         else:
+            self._pending_images = []
             self._wait_timer.stop()
         self._thinking = ("Reviewing edit…" if self._editing else "Thinking…") if sending else ""
         self.emit("thinking", {"on": sending, "message": self._thinking})
@@ -928,7 +1106,9 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
                 error += ("\n\nOpenCode has two kinds of key. One from a Go subscription only works with the "
                           "OpenCode Go provider, and a pay-as-you-go one only with OpenCode: if this key is "
                           "right, choose the other of the two in Settings > AI > Chat assistant.")
-            if self._pending_pictures and not result.paused:
+            if self._pending_videos and not result.paused:
+                error += "\n\nThis request included video frames. Check that the selected model accepts images."
+            elif self._pending_pictures and not result.paused:
                 error += ("\n\nThis question had a picture. If the model can't read images, choose one that "
                           "can in Settings > AI > Chat assistant (a \"vision\" model – most recent GPT, Claude and "
                           "Gemini models can; for Ollama, e.g. gemma3 or llava) – or ask without it.")
@@ -946,7 +1126,7 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
             followups=result.followups)
         self.emit("append", block_view(len(self.chats.blocks) - 1, block))
         self.chats.record_turn(self._pending_question, result.answer, history_limit(self.settings),
-                               pictures=self._pending_pictures)
+                               pictures=self._pending_pictures, videos=self._pending_videos)
         self._persist_chats()
         self._push_controls()
         self._push_suggestions()
@@ -1053,6 +1233,9 @@ class ManualChatPage(WorkspaceMixin, ChatSettingsMixin, WebToolPage):
         swapped out would be a good way to apply something to the wrong
         project state."""
         self._pending_question = ""
+        if self.pictures:
+            self.pictures.clear()
+            self._push_pictures()
         self._clear_edits()
         self._hide_proposal()
         self._forget_applied()

@@ -120,7 +120,7 @@ def build(comp, out, base, steps, publish):
         positions = (flow.GetPosTable(t) for t in comp.GetToolList(False).values()) if flow else ()
         row_base = 6 + max((p[2] for p in positions if p and 2 in p), default=0)
         column = 0
-        if comp.StartUndo("Buddy Edit") is False:
+        if comp.StartUndo("Ask Buddy") is False:
             raise RuntimeError("Fusion could not start an undo group.")
         try:
             image = original
@@ -172,7 +172,7 @@ def build(comp, out, base, steps, publish):
             if _source(out.Input) != original_name:
                 out.Input.ConnectTo(original)
                 if _source(out.Input) != original_name:
-                    raise RuntimeError("Check MediaOut and undo Buddy Edit in Fusion.")
+                    raise RuntimeError("Check MediaOut and undo Ask Buddy in Fusion.")
             for node in reversed(made):
                 try:
                     node.Delete()

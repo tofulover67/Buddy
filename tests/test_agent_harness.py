@@ -155,6 +155,64 @@ class ProviderTests(unittest.TestCase):
                             patch.object(llm, "_NO_STREAM", set()), self.assertRaisesRegex(llm.LLMError, "external"):
                         client.chat("Guide", [], tool_specs([]), on_text=Mock() if stream else None)
 
+    def test_late_invalid_lookup_recovers_without_replaying_the_batch(self):
+        from pages.manual_chat import fusion_reference
+        for provider in (llm.PROVIDER_OPENAI_API, llm.PROVIDER_GEMINI, llm.PROVIDER_ANTHROPIC):
+            with self.subTest(provider=provider):
+                client = llm.LLMClient(provider, "fake", "sample")
+                replies = [packet(provider, False, "fusion_reference", dict(query=f"topic {i}"))
+                           for i in range(15)]
+                replies += [packet(provider, False, "fusion_reference", dict(query="private" * 20)),
+                            packet(provider, False, "fusion_reference", dict(query="Merge3D")),
+                            packet(provider, False)]
+                execute = Mock(return_value="lookup")
+                with patch.object(llm, "_post", side_effect=replies) as post:
+                    answer = harness.run_turn(client, "Guide", [dict(role="user", content="Scene")],
+                                              [fusion_reference.SPEC], execute, on_text=None,
+                                              cancelled=lambda: False, progress=Mock())
+                self.assertEqual(answer, "Done")
+                self.assertEqual(execute.call_count, 16)
+                self.assertEqual(execute.call_args.args[0].arguments, dict(query="Merge3D"))
+                retry = str(post.call_args_list[-2].args[1])
+                self.assertIn("100 characters", retry)
+                self.assertNotIn("private", retry)
+                self.assertNotIn("100 characters", str(post.call_args.args[1]))
+
+    def test_truncated_stream_call_discards_partial_text_and_retries(self):
+        from pages.manual_chat import fusion_reference
+        client = llm.LLMClient(llm.PROVIDER_OPENAI_API, "fake", "sample")
+        bad = packet(client.provider, True, "fusion_reference", {})
+        delta = bad["choices"][0]["delta"]
+        delta["content"] = "Partial"
+        delta["tool_calls"][0]["function"]["arguments"] = '{"query":"private'
+        stream = [packet(client.provider, True, "fusion_reference", dict(query="Blur")),
+                  bad, packet(client.provider, True)]
+        execute = Mock(return_value="lookup")
+        shown = []
+        with patch.object(llm, "_stream", side_effect=[iter([item]) for item in stream]) as chunks, \
+                patch.object(llm, "_NO_STREAM", set()):
+            answer = harness.run_turn(client, "Guide", [], [fusion_reference.SPEC], execute,
+                                      on_text=shown.append, cancelled=lambda: False, progress=Mock())
+        self.assertEqual(answer, "Done")
+        self.assertEqual(shown[-3:], ["Partial", None, "Done"])
+        self.assertNotIn("private", str(chunks.call_args.args[1]))
+        execute.assert_called_once()
+
+    def test_bad_json_cannot_mask_a_forbidden_call_after_progress(self):
+        client = llm.LLMClient(llm.PROVIDER_OPENAI_API, "fake", "sample")
+        read = packet(client.provider, False, "search_manual", {"query": "cut"})
+        mixed = packet(client.provider, False, "project_state", {})
+        calls = mixed["choices"][0]["message"]["tool_calls"]
+        calls[0]["function"]["arguments"] = "{"
+        calls.append(dict(id="other", type="function", function=dict(name="apply", arguments="{}")))
+        execute = Mock(return_value="data")
+        with patch.object(llm, "_post", side_effect=[read, mixed]) as post, \
+                self.assertRaisesRegex(llm.LLMError, "not offered"):
+            harness.run_turn(client, "Guide", [], tool_specs([]), execute, on_text=None,
+                             cancelled=lambda: False, progress=Mock())
+        execute.assert_called_once()
+        self.assertEqual(post.call_count, 2)
+
     def test_no_tools_on_a_text_only_request(self):
         reply = packet(llm.PROVIDER_GEMINI, False, "project_state", {})
         with patch.object(llm, "_post", return_value=reply), self.assertRaisesRegex(llm.LLMError, "not offered"):
@@ -258,16 +316,38 @@ class LoopTests(unittest.TestCase):
                 self.turn(self.read, bad)
         self.execute.assert_not_called()
 
+    def test_late_bad_batch_runs_no_siblings_and_forbidden_tools_still_stop(self):
+        start = llm.ToolCall("one", "search_manual", dict(query="markers"))
+        invalid = llm.ToolCall("bad", "search_manual", dict(query="cut", limit=True))
+        for forbidden in (False, True):
+            batch = [self.read, invalid]
+            if forbidden:
+                batch.append(llm.ToolCall("no", "apply", {}))
+            self.client.chat.side_effect = [llm.Reply(tool_calls=[start]), llm.Reply(tool_calls=batch),
+                                            llm.Reply(content="Done")]
+            self.execute.reset_mock()
+            def ask():
+                return harness.run_turn(self.client, "Guide", [], tool_specs([]), self.execute,
+                                        on_text=None, cancelled=lambda: False, progress=Mock())
+            if forbidden:
+                with self.assertRaisesRegex(llm.LLMError, "not offered"):
+                    ask()
+            else:
+                self.assertEqual(ask(), "Done")
+            self.execute.assert_called_once_with(start)
+
     def test_large_batch_of_distinct_calls_and_final_answer(self):
         calls = [llm.ToolCall(str(i), "search_manual", {"query": f"topic {i}"}) for i in range(50)]
         self.assertEqual(self.turn(*calls), "Done")
         self.assertEqual(self.execute.call_count, len(calls))
 
-    def test_time_and_volume_safeguards(self):
-        with patch.object(harness.time, "monotonic", side_effect=[0, 901]):
-            with self.assertRaisesRegex(harness.ToolPause, "15 minutes"):
-                self.turn(self.read)
-        self.execute.assert_not_called()
+    def test_long_turn_can_still_use_tools(self):
+        with patch.object(harness, "time", create=True) as clock:
+            clock.monotonic.side_effect = [0, 3600, 7200, 10800]
+            self.assertEqual(self.turn(self.read), "Done")
+        self.execute.assert_called_once_with(self.read)
+
+    def test_volume_safeguard(self):
         self.execute.return_value = "x" * 500001
         with self.assertRaisesRegex(harness.ToolPause, "working context"):
             self.turn(self.read)

@@ -155,7 +155,7 @@ def _controls(step, last):
             raise ValueError("Use plain title text up to 500 characters.")
 
 
-def validate(scene, plan, seen=None, connections=None):
+def validate(scene, plan, seen=None, connections=None, *, models=None):
     if not scene or not isinstance(plan, dict):
         raise ValueError("Inspect Fusion first. Supply target and nodes.")
     layer = plan.get("target") == "layer"
@@ -171,6 +171,9 @@ def validate(scene, plan, seen=None, connections=None):
     if (not isinstance(target, str) or target not in TARGETS or not isinstance(steps, list)
             or len(steps) > 40 or not (steps or plan.get("links"))):
         raise ValueError("Choose empty, layer, branch or overlay and up to 40 new nodes.")
+    if models is not None and [s.get("asset") for s in steps if isinstance(s, dict)
+                               and s.get("type") == "uLoader"] != models.sources:
+        raise ValueError("The model selection changed. Prepare the scene again.")
     _target(scene, target, plan.get("connection"))
     consumers, counts, additions = Counter(), Counter(), []
 
@@ -203,6 +206,10 @@ def validate(scene, plan, seen=None, connections=None):
         kind = step["type"]
         counts[kind] += 1
         allowed = {"type", "inputs", "mask", "values", "animate", "aux", "output", "text"}
+        if kind == "uLoader":
+            if models is None or set(step) != {"type", "asset"}:
+                raise ValueError("Use search_models and the models guide to load a reviewed asset.")
+            allowed.add("asset")
         if kind == "Shape3D":
             allowed.add("shape")
         shape = step.get("shape", "Plane")
@@ -238,6 +245,8 @@ def describe(scene, plan):
         for field, change in step.get("animate", {}).items():
             values.append(f"{field} {change['ease']} {change['keys']}")
         label = step["type"]
+        if label == "uLoader":
+            label += " · " + step["asset"]
         if label == "Shape3D":
             label += " " + step.get("shape", "Plane")
         if label == "pEmitter":
@@ -252,11 +261,11 @@ def describe(scene, plan):
     return rows
 
 
-def review(controller, scene, plan, changes=None):
+def review(controller, scene, plan, changes=None, *, models=None):
     current = nodes.Inventory(motion.scan(controller, allow_empty=True))
     if current.graph.identity != scene.graph.identity or current.wiring() != scene.wiring():
         raise ValueError("The composition or wiring changed. Inspect again.")
-    validate(current, plan)
+    validate(current, plan, models=models)
     if changes is not None:
         nodes.validate(scene, changes)
         nodes.check_controls(scene, current, changes)
@@ -345,7 +354,7 @@ def _configure(tool, step, allowed):
         nodes._set(tool, field, value)
 
 
-def _stage(current, plan, made, modifiers, linked, pin, original, allowed, layout):
+def _stage(current, plan, made, modifiers, linked, pin, original, allowed, layout, paths=None):
     comp = current.graph.comp
     steps = plan["nodes"]
     positions = _positions(layout, current, plan, pin, original)
@@ -372,6 +381,16 @@ def _stage(current, plan, made, modifiers, linked, pin, original, allowed, layou
     result = None
     for step in steps:
         tool = add(step["type"])
+        if step["type"] == "uLoader":
+            from .model_assets import library
+            path = paths[step["asset"]]
+            field = tool.Filename
+            if (not allowed() or path.suffix != ".usda" or not path.is_file()
+                    or not path.resolve().is_relative_to(library().resolve())
+                    or not nodes._free(field) or field.GetAttrs("INPS_ID") != "Filename"
+                    or field.GetAttrs("INPS_DataType") != "Text"):
+                raise ValueError("The reviewed local USD source is unavailable.")
+            fusion._set(tool, "Filename", str(path))
         _configure(tool, step, allowed)
         for name, domain, ref in _ports(step, plan["target"] == "branch" and len(steps) == 1):
             wire(tool, name, domain, wiring.source(current, steps, made, ref, domain))
@@ -383,6 +402,13 @@ def _stage(current, plan, made, modifiers, linked, pin, original, allowed, layou
             nodes._write(comp, tool, field, change, current.graph.start, modifiers)
         name = wiring.port_id(kind, step.get("output"))
         result = wiring.output(tool, kind, wiring.outputs(kind)[name], name)
+    if paths:
+        camera = next((t for t in made if motion._id(t)[1] == "uCamera"), None)
+        for tool in made:
+            if motion._id(tool)[1] == "uRenderer" and camera is not None:
+                if not allowed():
+                    raise ValueError("Project changes are off.")
+                fusion._set(tool, "CameraSelector", motion._id(camera)[0])
     for link in plan.get("links", []):
         if not allowed():
             raise ValueError("Project changes were disabled.")
@@ -399,16 +425,18 @@ def _stage(current, plan, made, modifiers, linked, pin, original, allowed, layou
     return result
 
 
-def apply(controller, scene, plan, allowed, changes=None):
+def apply(controller, scene, plan, allowed, changes=None, *, models=None, paths=None):
+    if models is not None and (not paths or set(paths) != set(models.sources)):
+        raise ValueError("Download the reviewed models before applying this scene.")
     if not allowed():
         raise ValueError("Project changes are off.")
-    current = review(controller, scene, plan, changes)
+    current = review(controller, scene, plan, changes, models=models)
     motion.backup_comp(current.graph)
     comp = current.graph.comp
     if not allowed() or comp.Lock() is False:
         raise RuntimeError("Could not lock the reviewed composition.")
     try:
-        current = review(controller, scene, plan, changes)
+        current = review(controller, scene, plan, changes, models=models)
         pin, original = _target(current, plan["target"], plan.get("connection"))
         if not allowed() or comp.StartUndo("Buddy · Build Fusion graph") is False:
             raise RuntimeError("Could not start a permitted edit.")
@@ -417,7 +445,7 @@ def apply(controller, scene, plan, allowed, changes=None):
             layout = fusion_layout.Layout(comp, current.branches)
             if changes:
                 layout.repair(current.key(c["node"])[0] for c in changes)
-            result = _stage(current, plan, made, modifiers, linked, pin, original, allowed, layout)
+            result = _stage(current, plan, made, modifiers, linked, pin, original, allowed, layout, paths)
             if not allowed() or str(controller.resolve.Fusion().GetCurrentComp()) != str(comp):
                 raise ValueError("Target or permission changed.")
             if changes is not None:

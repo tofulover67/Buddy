@@ -11,6 +11,7 @@ the key goes nowhere.
 No Qt, so it's unit-tested.
 """
 
+import io
 import socket
 import threading
 import urllib.error
@@ -48,6 +49,17 @@ class _SameHostOnly(urllib.request.HTTPRedirectHandler):
 
 _opener = urllib.request.build_opener(_SameHostOnly)
 _active = ContextVar("buddy_request", default=None)
+_model_reply = ContextVar("buddy_model_reply", default=False)
+
+
+@contextmanager
+def model_reply():
+    """Keep the setup timeout but allow silent gaps anywhere in a reply."""
+    token = _model_reply.set(True)
+    try:
+        yield
+    finally:
+        _model_reply.reset(token)
 
 
 def request_stopped():
@@ -92,15 +104,64 @@ class RequestStop:
                 self._socket = None
 
 
+class _ReplyReader(io.RawIOBase):
+    """Poll below the HTTP buffer so pauses never lose a partial line.
+
+    On Windows, shutdown alone may leave recv blocked. Retrying read()
+    on a timed-out socket file is unsafe, so retry only the raw receive.
+    """
+
+    def __init__(self, sock, file, stop):
+        self._socket = sock
+        self._file = file  # Keeps the socket alive after HTTPConnection closes.
+        self._stop = stop
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        while not self._stop._stopped:
+            try:
+                return self._socket.recv_into(buffer)
+            except TimeoutError as exc:
+                if exc.errno is not None:  # Actual network error.
+                    raise
+        raise InterruptedError("Request stopped")
+
+    def close(self):
+        self._file.close()
+        super().close()
+
+
 class _Interruptible:
     def do_open(self, http_class, req, **kwargs):
         stop = _active.get()
-        stop._watch(None)
+        reply = _model_reply.get()
+        if stop is not None:
+            stop._watch(None)
 
         class Connection(http_class):
             def connect(self):
                 super().connect()
-                stop._watch(self.sock)
+                if stop is not None:
+                    stop._watch(self.sock)
+
+            def getresponse(self):
+                # Connect, TLS and upload finished. Generation may begin
+                # before the first header or pause between streamed chunks.
+                if reply and stop is None:
+                    self.sock.settimeout(None)
+                elif reply:
+                    stop._watch(None)
+                    self.sock.settimeout(.25)
+
+                    class Response(http_class.response_class):
+                        def __init__(self, sock, *args, **kwargs):
+                            super().__init__(sock, *args, **kwargs)
+                            self.fp = io.BufferedReader(_ReplyReader(sock, self.fp, stop))
+
+                    self.response_class = Response
+                return super().getresponse()
 
         return super().do_open(Connection, req, **kwargs)
 
@@ -118,5 +179,5 @@ _interruptible = urllib.request.build_opener(_SameHostOnly, _HTTP, _HTTPS)
 
 def urlopen(request, timeout=None):
     """Like urllib.request.urlopen, minus redirects to anywhere else."""
-    opener = _interruptible if _active.get() is not None else _opener
+    opener = _interruptible if _active.get() is not None or _model_reply.get() else _opener
     return opener.open(request, timeout=timeout)

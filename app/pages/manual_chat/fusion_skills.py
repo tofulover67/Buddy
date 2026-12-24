@@ -1,5 +1,39 @@
 """Small local Fusion guides fetched by topic. No external skill loading."""
 
+MODEL_ASSETS = """For free external 3D models or realistic scenes with assets, use search_models
+for Poly Haven CC0 assets, inspect_fusion, edit_guide(kind="models") and
+draft_edit(kind="models"). Prefer this over a generic graph for model scenes.
+The user reviews the files and target before Buddy can download assets and
+build native USD loaders in Fusion. Credit Poly Haven. No URLs, local paths,
+Asset Manager, manual lookup or individual node research needed. Never substitute primitives
+for requested assets. If unavailable, say so. For existing geometry inspect the
+actual outputs and use compatible graph connections instead."""
+
+MODEL_GUIDE = """Call search_models for short English nouns first. Use only returned IDs.
+Inspect Fusion and choose a graph_targets option. Pass a JSON object as the
+plan string for draft_edit kind models. Example format for a snowy forest
+{"target":"empty","assets":["fir_sapling","pine_sapling_small"],"layout":"winter","count":14,"quality":"1k","seed":17}
+Check those IDs with search_models before using them. List 1 to 4 distinct assets.
+Choose empty for unused MediaOut, overlay for a transparent render over an
+existing output, or branch for unconnected output. Never replace existing wiring.
+Layouts:
+studio displays one of each model side by side with camera and lights.
+import creates a USD branch only, with an editable transform per model. Target branch only.
+forest distributes trees over uneven ground. winter adds snow on the ground
+and animated falling flakes. These do not coat the model's original branches.
+Use count only for forest or winter (number of packs, defaults to 14, up to 32).
+Prefer fir_sapling and pine_sapling_small for forests. Many tree packs contain
+several trees. Avoid dense multi-million polygon packs for repetition.
+custom uses placements such as [["fir_sapling",0,0,0,30,1]] with one to 32
+[asset ID,x,y,z,yaw degrees,scale] entries. Place every listed ID. Y up, camera
+faces negative Z. Coordinates -20 to 20, yaw -360 to 360, scale .02 to 10.
+Optional camera [x,y,z,focalLength] defaults to automatic framing. X and Y -2 to 2,
+Z .1 to 10, focal length 10 to 85. Optional integer seed 0 to 99999.
+Quality sets texture size 1k (default), 2k or 4k. Mesh detail is independent.
+Limit 2 GiB and 24 million placed polygons. If rejected, simplify or search again.
+The review includes previews, sizes and a full node list. Stop once validated.
+Never claim download, import or render has already happened."""
+
 GUIDES = {
     "targeting": """Find a target without changing the user's selection.
 Inspect all relevant pages. Follow source → destination via input ports.
@@ -89,7 +123,8 @@ WriteLength for drawing a contour. Put sTransform before sMerge for one
 object or after it for the whole group. Render before compositing with
 a 2D image. Image masks and shape paths use different ports.""",
 
-    "scene3d": """Use edit_guide graph for new cameras, lights, primitives and renderers.
+    "scene3d": MODEL_ASSETS + """
+Use edit_guide graph for new cameras, lights, primitives and renderers.
 Follow DataType3D connections into Merge3D and Renderer3D.
 Place Transform3D upstream of the merge to animate one object. Check
 Transform3DOp.Pivot and rotation axes before keying a hinge. Moving a
@@ -131,7 +166,8 @@ For unsupported operations explain the manual steps without executing
 scripts, setting expressions, loading files or substituting unrelated edits.""",
 }
 
-GRAPH_GUIDE = """Inspect Fusion first. Draft one new node or a connected graph, even with
+GRAPH_GUIDE = MODEL_ASSETS + """
+Inspect Fusion first. Draft one new node or a connected graph, even with
 zero connections. Use only graph_creation types and values from fusion_reference.
 Give a JSON object with target and nodes. Use an inspected graph_targets option.
 For a detail added to an existing object, use target layer and ONLY the new
