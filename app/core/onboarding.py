@@ -195,22 +195,26 @@ def _alive(widget):
 
 
 class TourView(WebWindow):
-    """The tour, over the whole of the shell's window. `steps` from
-    tour_steps(); `start` 0 opens on the welcome card, 1 goes straight to
-    the first part of the window (Settings' Take the tour)."""
+    """The main tour covers the shell. Start at 0 for its welcome card or
+    1 for a replay from Settings. A tool walkthrough covers only its pane
+    and starts at 0 with the first visible control."""
 
     web_dir = os.path.join(WEB_COMMON_DIR, "shell", "tour")
     transparent = True
 
-    def __init__(self, shell, steps, start=0):
+    def __init__(self, shell, steps, start=0, tool=None):
         self.shell = shell
+        # A tool's tour belongs to its pane, including in a desktop window.
+        # Only the main tour has a welcome card before step one.
+        self.tool = tool
+        self._first = 0 if tool is not None else 1
         self.steps = steps
         self.index = max(0, min(start, len(steps) - 1))
         self._asked = 0             # the latest _find; an older answer is dropped
         self._lens = None           # over Settings, for its steps
         self._opened = None         # the Settings window the tour opened (it closes it)
         super().__init__(shell)
-        central = shell.centralWidget()
+        central = tool.tour_owner if tool is not None else shell.centralWidget()
         self.setParent(central)
         self.setGeometry(central.rect())
         central.installEventFilter(self)
@@ -219,6 +223,9 @@ class TourView(WebWindow):
         self.hide()                 # until the page is there to draw
 
     def eventFilter(self, obj, event):
+        if self.tool is not None and obj is self.parentWidget() and event.type() == QEvent.Hide:
+            self.finish()
+            return False
         if obj is self.parentWidget() and event.type() == QEvent.Resize:
             self.setGeometry(obj.rect())
             self.raise_()
@@ -239,6 +246,11 @@ class TourView(WebWindow):
         self._leave_settings()
         self.parentWidget().removeEventFilter(self)
         self.hide()
+        if self.tool is not None:
+            self.tool._set_tool_tour(None)
+            if self.tool.isVisible():
+                self.tool.view.setFocus()
+                self.tool.emit("tour_closed")
         self.deleteLater()
 
     # --------------------------------------------------------- the steps --
@@ -263,8 +275,8 @@ class TourView(WebWindow):
             # On a step shown in another window: dimmed, with no card here.
             "elsewhere": elsewhere,
             "welcome": step["id"] == "welcome",
-            "number": self.index, "count": len(self.steps) - 1,
-            "first": self.index <= 1, "last": self.index == len(self.steps) - 1,
+            "number": self.index - self._first + 1, "count": len(self.steps) - self._first,
+            "first": self.index <= self._first, "last": self.index == len(self.steps) - 1,
         }
 
     def _send(self, step, rects, elsewhere=False):
@@ -352,7 +364,9 @@ class TourView(WebWindow):
     def _find(self, target, done):
         """done([QRect in this view]) - empty when it isn't on screen."""
         shell = self.shell
-        if target == "rail":
+        if self.tool is not None:
+            self._ask(self.tool, [target], done)
+        elif target == "rail":
             done(self._rect_of(shell.rail))
         elif target == "pane":
             done(self._rect_of(shell.main_pane))
@@ -391,17 +405,24 @@ class TourView(WebWindow):
                 rects = []
             done(rects)
 
-        chrome.view.page().runJavaScript(FIND_JS % json.dumps(selectors), 0, got)
+        script = (f"Buddy.tourRect({json.dumps(selectors[0])})" if self.tool is not None
+                  else FIND_JS % json.dumps(selectors))
+        chrome.view.page().runJavaScript(script, 0, got)
 
     # ------------------------------------------------------ from the view --
     def on_start(self, _payload=None):
         """Take the tour: it won't be offered at start-up again."""
+        if self.tool is not None:
+            return
         self.shell.end_tour_offer()
         self._go(1)
 
     def on_next(self, _payload=None):
         if self.index >= len(self.steps) - 1:
-            self.shell.close_tour()
+            if self.tool is not None:
+                self.finish()
+            else:
+                self.shell.close_tour()
         else:
             self._go(self.index + 1)
 
@@ -411,12 +432,15 @@ class TourView(WebWindow):
     def on_skip(self, payload=None):
         """Skip on the welcome card asks again next time, unless Don't show
         this again is ticked; anywhere later, the tour was taken."""
+        if self.tool is not None:
+            self.finish()
+            return
         if self.index > 0 or bool((payload or {}).get("never")):
             self.shell.end_tour_offer()
         self.shell.close_tour()
 
     def _go(self, index):
-        if 1 <= index < len(self.steps) and index != self.index:
+        if self._first <= index < len(self.steps) and index != self.index:
             self.index = index
             self._show_step()
 

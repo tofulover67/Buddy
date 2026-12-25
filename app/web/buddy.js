@@ -309,6 +309,7 @@ const Buddy = (() => {
         eye: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>',
         sliders: '<path d="M6 4v4M6 12v8M12 4v10M12 18v2M18 4v2M18 10v10"/><circle cx="6" cy="10" r="2"/><circle cx="12" cy="16" r="2"/><circle cx="18" cy="8" r="2"/>',
         info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+        tour: '<circle cx="12" cy="12" r="9.5"/><path d="M9.2 9a2.8 2.8 0 1 1 4.2 2.4c-1 .6-1.4 1-1.4 2.1M12 17h.01"/>',
         // The Web tab's (pages/web/web/browser.js).
         close: '<path d="M6 6l12 12M18 6L6 18"/>',
         volume: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
@@ -339,6 +340,42 @@ const Buddy = (() => {
         span.innerHTML = `<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ""}</svg>`;
         return span.firstChild;
     }
+
+    // Start where the user is. Never click through other tabs or open
+    // disclosure panels, which can kick off work or change a selection.
+    function tourTarget(selector) {
+        return Array.from(document.querySelectorAll(selector)).find(node => {
+            if (!node.checkVisibility({visibilityProperty: true, opacityProperty: true})) return false;
+            const {width, height} = node.getBoundingClientRect();
+            return width > 0 && height > 0;
+        });
+    }
+
+    function tourRect(selector) {
+        const node = tourTarget(selector);
+        if (!node) return "[]";
+        node.scrollIntoView({block: "nearest", inline: "nearest", behavior: "instant"});
+        const {x, y, width: w, height: h} = node.getBoundingClientRect();
+        return JSON.stringify([{x, y, w, h}]);
+    }
+
+    on("tool_tour", selectors => {
+        if (document.querySelector(".tool-tour")) return;
+        const label = "Take a tour of this tab";
+        const button = el("button.tool-tour", {type: "button", title: label, "aria-label": label,
+            onclick: () => send("tool_tour", selectors.flatMap((s, i) => tourTarget(s) ? [i] : []))}, icon("tour"));
+        const title = document.querySelector(".page-head .page-title, .daw-name");
+        if (title) {
+            const group = el("div.tour-heading");
+            title.replaceWith(group);
+            group.append(title, button);
+        } else if (document.querySelector(".page-head .dg-tabs")) {
+            document.querySelector(".page-head .dg-tabs").after(button);
+        } else if (document.querySelector(".chat .bar")) {
+            document.querySelector(".chat .bar .spacer").before(button);
+        } else document.querySelector(".wb-tabs-row").append(button);
+        on("tour_closed", () => button.focus({preventScroll: true}));
+    });
 
     let toastNode = null;
     let toastTimer = 0;
@@ -1306,7 +1343,7 @@ const Buddy = (() => {
         return false;
     }
 
-    return {on, send, receive, el, icon, toast, modal, confirm, menu, closeMenu, closeDropdown, t: i18n.t, pickLanguages,
+    return {on, send, receive, el, icon, toast, modal, confirm, menu, closeMenu, closeDropdown, t: i18n.t, pickLanguages, tourRect,
             pickColor: picker.open, closePicker: picker.close, parseHex: picker.parseHex,
             keys, IS_MAC, _bounce: bounce, holdWhile, keepAlive};
 })();

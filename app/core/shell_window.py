@@ -492,6 +492,11 @@ class ShellWindow(QMainWindow):
         self._quitting = False
         self._pages_told_quitting = False
         self._quit_begun = False
+        self._display_refresh = None
+        if sys.platform == "win32" and app.platformName() == "windows":
+            from core.display_refresh import DisplayRefresh
+            self._display_refresh = DisplayRefresh(self)
+            app.aboutToQuit.connect(self._display_refresh.detach)
 
         self.setWindowTitle("Buddy")
         self.resize(1180, 760)
@@ -1074,8 +1079,22 @@ class ShellWindow(QMainWindow):
             self._update_tray_show_action()
             self.tray_quit_action.setText(tr("Quit"))
 
+    if sys.platform == "win32":
+        def nativeEvent(self, event_type, message):
+            refresh = getattr(self, "_display_refresh", None)
+            if refresh is not None and event_type == b"windows_generic_MSG":
+                refresh.observe(message)
+            return False, 0                 # let Qt handle the original message
+
+    def hideEvent(self, event):
+        if self._display_refresh is not None:
+            self._display_refresh.detach()
+        super().hideEvent(event)
+
     def showEvent(self, event):
         super().showEvent(event)
+        if self._display_refresh is not None:
+            self._display_refresh.attach()
         # A new install's tour (core/onboarding.py): when the window first
         # shows - at the start, or from the tray after starting hidden.
         if not getattr(self, "_tour_offered", True) and self.shared_settings.get(onboarding.TOUR_KEY, False):
@@ -1248,6 +1267,8 @@ class ShellWindow(QMainWindow):
         self.header_slot.setFixedHeight(64)
         root.addWidget(self.header_slot)
         self.header = HeaderView(self, self.header_slot)
+        if self._display_refresh is not None:
+            self.header.view.loadFinished.connect(self._display_refresh.header_loaded)
 
         body = QHBoxLayout()
         body.setSpacing(16)

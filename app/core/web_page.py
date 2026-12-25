@@ -480,6 +480,11 @@ class WebSurface:
         self._push_i18n()
         self._push_theme()
         self.web_ready()
+        if self.tour_owner is not None:
+            from core.tool_tours import TOURS
+            steps = TOURS.get(self.tour_owner.tool_id)
+            if steps:
+                self.emit("tool_tour", [target for target, _, _ in steps])
         self._ready = True
         queued, self._queue = self._queue, []
         for message in queued:
@@ -488,6 +493,26 @@ class WebSurface:
 
     def _page_ready(self):
         """The page has its theme and state (see _ReadyToShow)."""
+
+    tour_owner = None
+    _tool_tour = None
+
+    def on_tool_tour(self, visible):
+        """Only Buddy's tool views have a tour. The page reports which
+        controls are showing, never code, selectors or project data."""
+        if (self.tour_owner is None or self._tool_tour is not None or not self.isVisible()
+                or not isinstance(visible, list)):
+            return
+        from core.onboarding import TourView
+        from core.tool_tours import TOURS
+        steps = [{"id": f"guide-{i}", "target": target, "title": title, "text": [text]}
+                 for i, (target, title, text) in enumerate(TOURS.get(self.tour_owner.tool_id, ()))
+                 if i in visible]
+        if steps:
+            self._set_tool_tour(TourView(self.host, steps, tool=self))
+
+    def _set_tool_tour(self, tour):
+        self._tool_tour = tour
 
     def _dispatch(self, name, data):
         if sys.platform == "win32":
@@ -539,6 +564,10 @@ class WebToolPage(WebSurface, ToolPage):
 
     def build_ui(self):
         self._build_web()
+
+    @property
+    def tour_owner(self):
+        return self
 
 
 class _ReadyToShow:

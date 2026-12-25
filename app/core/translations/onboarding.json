@@ -1,5 +1,15 @@
 {
   "_comment": "A new install's first start: the tour, More tools and its line on each tool (core/onboarding.py, core/more_tools.py). English -> each language; see core/i18n.py.",
+  "Take a tour of this tab": {
+    "日本語": "このタブの使い方を見る",
+    "Español": "Ver el recorrido de esta pestaña",
+    "Deutsch": "Rundgang durch diesen Tab starten",
+    "Français": "Découvrir cet onglet",
+    "한국어": "이 탭 둘러보기",
+    "中文": "查看此选项卡的使用指南",
+    "العربية": "بدء جولة في علامة التبويب هذه",
+    "Tiếng Việt": "Khám phá thẻ này"
+  },
   "Welcome to Buddy": {
     "日本語": "Buddy へようこそ",
     "Español": "Te damos la bienvenida a Buddy",

@@ -63,8 +63,15 @@ connection to Resolve, the tool's pane, Ask Buddy, dual view, the bug report
 and Settings), then Settings opens to show where the theme and the language
 are changed, and closes again. Skip asks again next time; Don't show this again, or taking
 the tour, ends it. Settings > General > Take the tour runs it again. It's
-the sidebar layout's tour, so the Desktop theme has none. See
+the sidebar layout's tour, so the Desktop theme skips it. See
 `core/onboarding.py` and `core/more_tools.py`.
+
+Click the **circled ?** beside a tool's name or in its top toolbar for a
+walkthrough of the open tab. Each step highlights a control in that pane.
+Use Back and Next or the left and right arrows. Escape ends the walkthrough.
+Open it again after switching tabs or loading media to see the controls now
+available. These tours work in Dual view and Desktop too. Their steps live
+in `core/tool_tours.py`.
 
 Two more things live in Settings (under General) rather than in the sidebar: a **pet**,
 a small companion in a see-through window of its own that floats over Resolve,

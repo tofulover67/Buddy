@@ -589,7 +589,7 @@ body.tour { margin: 0; height: 100vh; overflow: hidden; }
 .tour-count { font-size: var(--fs-xs); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--text-dim); }
 .tour-title { margin: 0; font-size: var(--fs-lg); font-weight: 700; color: var(--text-strong); }
 .tour-text { display: flex; flex-direction: column; gap: 8px; }
-.tour-text p { margin: 0; line-height: 1.5; }
+.tour-text p { margin: 0; line-height: 1.5; white-space: pre-line; }
 .tour-never { font-size: var(--fs-sm); }
 .tour-foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .tour-foot .spacer { flex: 1; }

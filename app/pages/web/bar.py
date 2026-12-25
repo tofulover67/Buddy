@@ -17,6 +17,7 @@ class BrowserBar(WebSurface, QWidget):
         QWidget.__init__(self, browser_page)
         self.host = browser_page.host
         self.browser = browser_page
+        self.tour_owner = browser_page   # the light covers the browser, the targets are in this bar
         self._build_web()
 
     def web_ready(self):

@@ -79,6 +79,19 @@ class PageMessageTests(unittest.TestCase):
         self.assertEqual(self.sent("state")[-1]["current"], "c1")
         self.assertNotIn("clips", self.sent("state")[-1])
 
+    def test_video_does_not_cover_the_tool_tour(self):
+        self.page.show()
+        self.page._surface_clip = self.page.current_id
+        self.page.on_stage_geometry({"x": 10, "y": 20, "width": 320, "height": 180})
+        self.assertTrue(self.page._video_widget.isVisible())
+        self.page._set_tool_tour(object())
+        self.page._sync_video_widget()
+        self.assertFalse(self.page._video_widget.isVisible())
+        self.assertFalse(self.page._space_shortcut.isEnabled())
+        self.page._set_tool_tour(None)
+        self.assertTrue(self.page._video_widget.isVisible())
+        self.assertTrue(self.page._space_shortcut.isEnabled())
+
     def test_scrolling_crops_video_without_resizing_its_picture(self):
         self.page.on_stage_geometry({"x": 20, "y": 100, "width": 400, "height": 150,
                                      "stage": {"x": 20, "y": 50, "width": 400, "height": 200}})

@@ -267,6 +267,17 @@ body > main { border-radius: var(--card-radius); }
 
 .page-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 32px; }
 .page-title { margin: 0; font-size: var(--fs-lg); font-weight: 700; color: var(--text-strong); flex: 1; }
+.tour-heading { display: flex; align-items: center; gap: 5px; }
+.page-head:not(.dg-head, .pod-head) .tour-heading { flex: 1; }
+.tour-heading .page-title { flex: none; }
+.tool-tour {
+    display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px;
+    padding: 0; border: 0; border-radius: 50%; background: transparent;
+    color: var(--text-dim); cursor: pointer;
+}
+.tool-tour .icon-svg { width: 18px; height: 18px; }
+.tool-tour:hover, .tool-tour:focus-visible { color: var(--accent-text); background: var(--raised-bg); }
+.tool-tour:focus-visible { outline: 2px solid currentColor; }
 .section-title { margin: 0; font-size: var(--fs-md); font-weight: 700; color: var(--text-strong); }
 .spacer { flex: 1; }
 .row { display: flex; align-items: center; gap: var(--control-gap); }

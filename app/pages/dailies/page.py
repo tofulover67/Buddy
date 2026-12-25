@@ -145,6 +145,7 @@ class DailiesPage(WebToolPage):
         self.preview = TapePlayer(self, self._surface.output, self._surface.drawn)
         self._last_space_at = 0.0
         self._space_shortcut = QShortcut(QKeySequence(Qt.Key_Space), self)
+        self._space_enabled = True
         self._space_shortcut.setContext(Qt.WidgetWithChildrenShortcut)
         self._space_shortcut.setAutoRepeat(False)
         self._space_shortcut.activated.connect(self._on_space)
@@ -197,7 +198,8 @@ class DailiesPage(WebToolPage):
         self.preview.shutdown()
 
     def on_space_shortcut(self, payload):
-        self._space_shortcut.setEnabled(bool((payload or {}).get("enabled")))
+        self._space_enabled = bool((payload or {}).get("enabled"))
+        self._space_shortcut.setEnabled(self._space_enabled and self._tool_tour is None)
 
     def on_space_play(self, _payload):
         self._on_space(from_web=True)
@@ -378,10 +380,18 @@ class DailiesPage(WebToolPage):
             self._surface.crop(sw, sh, clip)
         self._sync_video_widget()
 
+    def _set_tool_tour(self, tour):
+        # The video surface always draws on top, even above raised widgets.
+        # Show the web page's still until the walkthrough closes.
+        super()._set_tool_tour(tour)
+        self._space_shortcut.setEnabled(self._space_enabled and tour is None)
+        self._sync_video_widget()
+
     def _sync_video_widget(self):
         row = self.catalog["clips"].get(self.current_id) if self.catalog and self.current_id else None
         drawing = row is not None and row["type"] == "Video" and self._surface_clip == self.current_id
-        if not self.isVisible() or self._video_rect.isEmpty() or not (drawing or self._surface_hold):
+        if (self._tool_tour is not None or not self.isVisible() or self._video_rect.isEmpty()
+                or not (drawing or self._surface_hold)):
             self._video_widget.hide()
             return
         self._video_widget.setGeometry(self._video_rect)
